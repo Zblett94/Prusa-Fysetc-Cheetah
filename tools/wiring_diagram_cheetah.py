@@ -164,7 +164,7 @@ y = section(RX, y, PW, 'Display and connections', 'lcd', [
     ('16', 'SD card', ['Use this slot or the one of the LCD, not both'])])
 y = section(RX, y, PW, 'USB and MMU', 'comm', [
     ('17', 'USB-C', ['PC / OctoPrint, and flashing']),
-    ('18', 'MMU2S / MMU3 (optional)', ['TX1 → MMU RX.  GND ↔ GND.', 'RX1 ← MMU TX through 1 kΩ, with 2 kΩ to GND.', 'No Raspberry Pi needed.'])])
+    ('18', 'MMU2S / MMU3 (optional)', ['Pi header: TX1 → MMU RX, RX1 ← MMU TX.', 'DC5V → MMU +5 V, GND ↔ GND. 24 V from the PSU.', 'Under development: not tested on a printer yet.'])])
 y = section(RX, y, PW, 'Sensors', 'sensor', [
     ('10', 'Hotend thermistor', ['T0']),
     ('11', 'Heatbed thermistor', ['T1']),
@@ -190,6 +190,6 @@ for i, (g, n) in enumerate((('motor', 'Motors'), ('power', 'Power, heaters'), ('
     cx = fx + 22 + (i % 4) * (fw - 30) / 4
     cy = ly + 24 + (i // 4) * 26
     circle(cx + 6, cy, 6, C[g]); text(cx + 22, cy + 4.5, n, 13, fill='#c9d1d9')
-text(fx + 22, ly + 78, 'First start: run the Wizard, then Calibration › E-steps cal.   Not yet tested on hardware.', 12.5, fill='#d29922')
+text(fx + 22, ly + 78, 'First start: run the Wizard, then Calibration › E-steps cal.   Tested on a real MK3S (MMU not yet).', 12.5, fill='#d29922')
 out.append('</svg>')
 print('\n'.join(out))
