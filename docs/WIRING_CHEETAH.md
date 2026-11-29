@@ -51,12 +51,17 @@ motor, not for the original MK3S extruder:
 |---|---|---|
 | E steps/mm (M92 E) | 415 | 280 |
 | E microsteps (M350 E) | 16 | 32 |
-| E motor current, running | 0.45 A RMS (Prusa units 24) | 0.56 A (30) |
+| E motor current, running | 0.51 A RMS (Prusa units 27) | 0.56 A (30) |
 | E motor current, holding | 0.20 A RMS (10) | 0.56 A (30) |
 
-The motor (FYSETC G36HSY4405-6D-1200A) is rated 1 A; 0.45 A RMS (0.64 A peak) gives the
-torque for high flow hotends and stays warm, not hot (`M912 E27` = 0.51 A for more). Check the motor temperature after a
-long print the first time (comfortably touchable is fine). Leave the "E-cool mode" of the
+The motor (FYSETC G36HSY4405-6D-1200A) is rated 1 A; 0.51 A RMS (0.72 A peak) gives the
+torque for high flow hotends and for the MMU loads (at 0.45 A it stalled in the MMU load check).
+Check the motor temperature after a long print the first time (comfortably touchable is fine).
+
+With the MMU, every extruder move of the MMU code (load check, unloads, LCD unload ramming) is
+limited to 35 mm/s (`MMU2_EXTRUDER_MAX_FEED_RATE`, the MK3S runs the load check at 50 mm/s and
+the unload retries at 80 mm/s), and the load check ignores filament sensor drop-outs shorter than
+100 ms (`MMU2_FSENSOR_DEBOUNCE_MS`). Leave the "E-cool mode" of the
 Experimental menu off (it drives the extruder with a fixed voltage instead of the current
 setting).
 

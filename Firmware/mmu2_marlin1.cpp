@@ -19,6 +19,11 @@ static void planner_line_to_current_position_sync(float feedRate_mm_s){
 }
 
 void extruder_move(float delta, float feedRate) {
+#ifdef MMU2_EXTRUDER_MAX_FEED_RATE
+    // STM32 port: a geared extruder (BMG 3:1 + pancake motor) stalls at the MK3S speeds of the
+    // MMU sequences (load check 50 mm/s, retry unload 80 mm/s, LCD ramming up to 100 mm/s)
+    if (feedRate > MMU2_EXTRUDER_MAX_FEED_RATE) feedRate = MMU2_EXTRUDER_MAX_FEED_RATE;
+#endif
     current_position[E_AXIS] += delta;
     planner_line_to_current_position(feedRate);
 }

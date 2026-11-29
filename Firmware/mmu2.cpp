@@ -299,10 +299,25 @@ bool MMU2::VerifyFilamentEnteredPTFE() {
     // Pixel index will go from 0 to 10, then back from 10 to 0
     // The change in this number is used to indicate a new pixel
     // should be drawn on the display
+#ifdef MMU2_FSENSOR_DEBOUNCE_MS
+    // STM32 port: fail only when the sensor reads "no filament" for MMU2_FSENSOR_DEBOUNCE_MS
+    // without a break (a filament that really slipped out stays out much longer)
+    ShortTimer absentTimer;
+#endif
     for (uint8_t move = 0; move < 2; move++) {
         extruder_move(move == 0 ? tryload_length : -tryload_length, MMU2_VERIFY_LOAD_TO_NOZZLE_FEED_RATE);
         while (planner_any_moves()) {
+#ifdef MMU2_FSENSOR_DEBOUNCE_MS
+            if (WhereIsFilament() == FilamentState::AT_FSENSOR) {
+                absentTimer.stop();
+            } else if (!absentTimer.running()) {
+                absentTimer.start();
+            } else if (absentTimer.expired(MMU2_FSENSOR_DEBOUNCE_MS)) {
+                filament_inserted = false;
+            }
+#else
             filament_inserted = filament_inserted && (WhereIsFilament() == FilamentState::AT_FSENSOR);
+#endif
             tlur.Progress(filament_inserted);
             safe_delay_keep_alive(0);
             if (planner_draining()) {

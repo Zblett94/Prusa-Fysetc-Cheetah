@@ -143,7 +143,7 @@ y = section(LX, y, PW, 'Motors', 'motor', [
     ('1', 'X motor', ['X-axis stepper']),
     ('2', 'Y motor', ['Y-axis stepper']),
     ('3', 'Z motors', ['Left and right motor on the two Z connectors']),
-    ('4', 'Extruder motor', ['FYSETC NEMA 14 on the BMG 3:1 extruder (0.33 A).', 'Runs backwards? Turn the plug around.'])])
+    ('4', 'Extruder motor', ['FYSETC NEMA 14 on the BMG 3:1 extruder (0.51 A).', 'Runs backwards? Turn the plug around.'])])
 y = section(LX, y, PW, 'Power and heaters', 'power', [
     ('5', 'Power supply 24 V', ['PSU + and − ; check the polarity marks']),
     ('6', 'Heatbed MK52', ['Both bed wires']),
