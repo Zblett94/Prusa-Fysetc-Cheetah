@@ -76,21 +76,21 @@ for n, (x, y) in pins.items():
 text(x0 - 64, y_odd + 6, 'pin 1 ▸', 14, C['silk'], 700, 'end')
 
 # wires to the MMU cable
-wx = 820
-wires = [(9, 520, 'MMU RX', C['rx'], 'board TX (PA9)'),
-         (7, 580, 'MMU TX', C['tx'], 'board RX (PA10)'),
-         (1, 640, 'MMU +5 V', C['v5'], 'logic supply')]
+wx = 760
+wires = [(9, 520, 'MMU RX · white', C['rx'], 'board TX (PA9)'),
+         (7, 580, 'MMU TX · black', C['tx'], 'board RX (PA10)'),
+         (1, 640, '+5 V · blue', C['v5'], 'logic supply')]
 for n, wy, name, col, note in wires:
     x, y = pins[n]
     line([(x, y + 26), (x, wy), (wx, wy)], col, 5)
-    rect(wx, wy - 19, 120, 38, col, 'none', 0, 8)
-    text(wx + 60, wy + 6, name, 15, '#0d1117', 700, 'middle')
+    rect(wx, wy - 19, 170, 38, col, 'none', 0, 8)
+    text(wx + 85, wy + 6, name, 15, '#0d1117', 700, 'middle')
     text(wx - 12, wy - 9, note, 12, C['dim'], anchor='end')
-rect(wx, 700 - 19, 120, 38, 'none', C['faint'], 1.5, 8, 'stroke-dasharray="6 5"')
-text(wx + 60, 706, 'MMU RESET', 15, C['dim'], 700, 'middle')
+rect(wx, 700 - 19, 170, 38, 'none', C['faint'], 1.5, 8, 'stroke-dasharray="6 5"')
+text(wx + 85, 706, 'RESET · brown', 15, C['dim'], 700, 'middle')
 text(wx - 12, 691, 'not used: insulate', 12, C['dim'], anchor='end')
-text(wx + 60, 752, 'MMU signal cable', 14, C['dim'], anchor='middle')
-text(wx + 60, 772, '(4 wires, no GND)', 12, C['faint'], anchor='middle')
+text(wx + 85, 752, 'Prusa MMU signal cable', 14, C['dim'], anchor='middle')
+text(wx + 85, 772, '(4 wires, no GND)', 12, C['faint'], anchor='middle')
 
 # --- right panel: table and notes -------------------------------------------------------------
 px, pw = 990, W - 56 - 990
@@ -129,6 +129,6 @@ for title, col, lines_ in notes:
         text(px + 28, y, l, 14, C['silk'])
         y += 21
     y += 12
-text(px, 912, 'Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; Prusa MM-control rev.03 netlist (P1).', 12, C['faint'])
+text(56, 912, 'Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; Prusa MM-control rev.03 netlist (P1).', 12, C['faint'])
 out.append('</svg>')
 print('\n'.join(out))

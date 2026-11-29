@@ -46,23 +46,23 @@
 <text x="618" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >9</text>
 <text x="627" y="488" font-size="13" fill="#d29922" font-weight="700" text-anchor="start" >RXD</text>
 <text x="186" y="428" font-size="14" fill="#c9d1d9" font-weight="700" text-anchor="end" >pin 1 ▸</text>
-<polyline points="618,448 618,520 820,520" fill="none" stroke="#d29922" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="820" y="501" width="120" height="38" rx="8" fill="#d29922" stroke="none" stroke-width="0" />
-<text x="880" y="526" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU RX</text>
-<text x="808" y="511" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board TX (PA9)</text>
-<polyline points="526,448 526,580 820,580" fill="none" stroke="#39c5cf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="820" y="561" width="120" height="38" rx="8" fill="#39c5cf" stroke="none" stroke-width="0" />
-<text x="880" y="586" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU TX</text>
-<text x="808" y="571" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board RX (PA10)</text>
-<polyline points="250,448 250,640 820,640" fill="none" stroke="#f85149" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="820" y="621" width="120" height="38" rx="8" fill="#f85149" stroke="none" stroke-width="0" />
-<text x="880" y="646" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU +5 V</text>
-<text x="808" y="631" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >logic supply</text>
-<rect x="820" y="681" width="120" height="38" rx="8" fill="none" stroke="#484f58" stroke-width="1.5" stroke-dasharray="6 5"/>
-<text x="880" y="706" font-size="15" fill="#8b949e" font-weight="700" text-anchor="middle" >MMU RESET</text>
-<text x="808" y="691" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >not used: insulate</text>
-<text x="880" y="752" font-size="14" fill="#8b949e" font-weight="400" text-anchor="middle" >MMU signal cable</text>
-<text x="880" y="772" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >(4 wires, no GND)</text>
+<polyline points="618,448 618,520 760,520" fill="none" stroke="#d29922" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="760" y="501" width="170" height="38" rx="8" fill="#d29922" stroke="none" stroke-width="0" />
+<text x="845" y="526" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU RX · white</text>
+<text x="748" y="511" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board TX (PA9)</text>
+<polyline points="526,448 526,580 760,580" fill="none" stroke="#39c5cf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="760" y="561" width="170" height="38" rx="8" fill="#39c5cf" stroke="none" stroke-width="0" />
+<text x="845" y="586" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU TX · black</text>
+<text x="748" y="571" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board RX (PA10)</text>
+<polyline points="250,448 250,640 760,640" fill="none" stroke="#f85149" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="760" y="621" width="170" height="38" rx="8" fill="#f85149" stroke="none" stroke-width="0" />
+<text x="845" y="646" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >+5 V · blue</text>
+<text x="748" y="631" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >logic supply</text>
+<rect x="760" y="681" width="170" height="38" rx="8" fill="none" stroke="#484f58" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="845" y="706" font-size="15" fill="#8b949e" font-weight="700" text-anchor="middle" >RESET · brown</text>
+<text x="748" y="691" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >not used: insulate</text>
+<text x="845" y="752" font-size="14" fill="#8b949e" font-weight="400" text-anchor="middle" >Prusa MMU signal cable</text>
+<text x="845" y="772" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >(4 wires, no GND)</text>
 <rect x="990" y="160" width="554" height="720" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1" />
 <text x="1018" y="204" font-size="15" fill="#39c5cf" font-weight="700" text-anchor="start" letter-spacing="2">MMU2S / MMU3 WIRING</text>
 <circle cx="1026" cy="244" r="7" fill="#d29922"/>
@@ -100,5 +100,5 @@
 <text x="1018" y="801" font-size="16" fill="#39c5cf" font-weight="700" text-anchor="start" >Switch it on</text>
 <text x="1018" y="825" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >LCD: Settings &gt; MMU &gt; On. 115200 Bd.</text>
 <text x="1018" y="846" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >Under development: not tested on a printer yet.</text>
-<text x="990" y="912" font-size="12" fill="#484f58" font-weight="400" text-anchor="start" >Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; Prusa MM-control rev.03 netlist (P1).</text>
+<text x="56" y="912" font-size="12" fill="#484f58" font-weight="400" text-anchor="start" >Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; Prusa MM-control rev.03 netlist (P1).</text>
 </svg>
