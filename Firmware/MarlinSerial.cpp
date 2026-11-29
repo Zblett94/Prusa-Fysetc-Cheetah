@@ -160,7 +160,12 @@ void MarlinSerial::write(uint8_t c)
 		return;
 	// The USB transmit queue is not reentrant, but the firmware prints from
 	// interrupt context too (power panic, crash detection). Serialize the
-	// accesses and never block forever if the queue can not drain.
+	// accesses and never block long if the queue can not drain.
+	// When the host does not read (USB hiccup, host gone), wait at most 5 ms once,
+	// then drop the output at once until the queue drains again. (It used to test
+	// the host with "!SerialUSB", which delays 10 ms per call: up to 20 s per
+	// character, the printer froze and the MMU timed out and was reset.)
+	static bool tx_stalled;
 	for (uint16_t retry = 0; ; retry++)
 	{
 		const uint32_t primask = __get_PRIMASK();
@@ -169,11 +174,20 @@ void MarlinSerial::write(uint8_t c)
 		{
 			SerialUSB.write(c);
 			__set_PRIMASK(primask);
+			tx_stalled = false;
 			return;
 		}
 		__set_PRIMASK(primask);
-		if (!SerialUSB || retry > 2000) // no host or the host does not read
+#ifdef EMULATION
+		const bool host = true;
+#else
+		const bool host = SerialUSB.dtr(); // no delay (operator bool delays 10 ms)
+#endif
+		if (tx_stalled || !host || retry > 500) // 500 x 10 us = 5 ms
+		{
+			tx_stalled = true;
 			return;
+		}
 		delayMicroseconds(10);
 	}
 }
