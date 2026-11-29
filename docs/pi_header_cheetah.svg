@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="940" viewBox="0 0 1600 940" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="940" rx="0" fill="#0d1117" stroke="none" stroke-width="1" />
+<text x="56" y="70" font-size="32" fill="#e6edf3" font-weight="700" text-anchor="start" >Cheetah V3.0: Raspberry Pi header (P1, "PI PWR") for the MMU</text>
+<text x="56" y="104" font-size="16" fill="#8b949e" font-weight="400" text-anchor="start" >Seen from above, the board turned as in the wiring guide: motor connectors at the top, FAN0 … T2 at the bottom.</text>
+<line x1="56" y1="128" x2="1544" y2="128" stroke="#30363d"/>
+<rect x="56" y="160" width="900" height="720" rx="14" fill="#0f1a14" stroke="#30363d" stroke-width="1.5" />
+<text x="506.0" y="194" font-size="15" fill="#8b949e" font-weight="400" text-anchor="middle" >▲  toward the motor connectors (X  Y  Z  Z  E)</text>
+<text x="506.0" y="860" font-size="15" fill="#8b949e" font-weight="400" text-anchor="middle" >▼  toward FAN0 … T2 and the power terminals</text>
+<text x="434" y="238" font-size="34" fill="#c9d1d9" font-weight="700" text-anchor="middle" letter-spacing="2">PI PWR</text>
+<rect x="75" y="210" width="120" height="44" rx="6" fill="none" stroke="#484f58" stroke-width="1.5" />
+<text x="135" y="238" font-size="13" fill="#8b949e" font-weight="400" text-anchor="middle" >DC5V | USB5V</text>
+<text x="135" y="270" font-size="13" fill="#484f58" font-weight="400" text-anchor="middle" >jumper</text>
+<rect x="738" y="310" width="54" height="54" rx="8" fill="#21262d" stroke="#484f58" stroke-width="1.5" />
+<text x="765" y="390" font-size="18" fill="#c9d1d9" font-weight="700" text-anchor="middle" >RST</text>
+<text x="688" y="430" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >R34</text>
+<text x="688" y="450" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >R41</text>
+<rect x="204" y="284" width="460" height="184" rx="10" fill="#11161d" stroke="#484f58" stroke-width="2" />
+<circle cx="250" cy="330" r="26" fill="#1c2128" stroke="#484f58" stroke-width="1.5"/>
+<text x="250" y="336" font-size="18" fill="#484f58" font-weight="700" text-anchor="middle" >2</text>
+<text x="250" y="272" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >n.c.</text>
+<rect x="224" y="396" width="52" height="52" rx="6" fill="#f85149" stroke="#ffffff" stroke-width="2.5" />
+<text x="250" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >1</text>
+<text x="259" y="488" font-size="13" fill="#f85149" font-weight="700" text-anchor="start" >DC5V</text>
+<circle cx="342" cy="330" r="26" fill="#1c2128" stroke="#484f58" stroke-width="1.5"/>
+<text x="342" y="336" font-size="18" fill="#484f58" font-weight="700" text-anchor="middle" >4</text>
+<text x="342" y="272" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >n.c.</text>
+<circle cx="342" cy="422" r="26" fill="#f85149" stroke="#ffffff" stroke-width="2"/>
+<text x="342" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >3</text>
+<text x="351" y="488" font-size="13" fill="#f85149" font-weight="700" text-anchor="start" >DC5V</text>
+<circle cx="434" cy="330" r="26" fill="#1c2128" stroke="#484f58" stroke-width="1.5"/>
+<text x="434" y="336" font-size="18" fill="#484f58" font-weight="700" text-anchor="middle" >6</text>
+<text x="434" y="272" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >n.c.</text>
+<circle cx="434" cy="422" r="26" fill="#8b949e" stroke="#ffffff" stroke-width="2"/>
+<text x="434" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >5</text>
+<text x="443" y="488" font-size="13" fill="#8b949e" font-weight="700" text-anchor="start" >GND</text>
+<circle cx="526" cy="330" r="26" fill="#1c2128" stroke="#484f58" stroke-width="1.5"/>
+<text x="526" y="336" font-size="18" fill="#484f58" font-weight="700" text-anchor="middle" >8</text>
+<text x="526" y="272" font-size="12" fill="#484f58" font-weight="400" text-anchor="middle" >n.c.</text>
+<circle cx="526" cy="422" r="26" fill="#39c5cf" stroke="#ffffff" stroke-width="2"/>
+<text x="526" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >7</text>
+<text x="535" y="488" font-size="13" fill="#39c5cf" font-weight="700" text-anchor="start" >TXD</text>
+<circle cx="618" cy="330" r="26" fill="#8b949e" stroke="#ffffff" stroke-width="2"/>
+<text x="618" y="336" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >10</text>
+<text x="618" y="272" font-size="13" fill="#8b949e" font-weight="700" text-anchor="middle" >GND</text>
+<circle cx="618" cy="422" r="26" fill="#d29922" stroke="#ffffff" stroke-width="2"/>
+<text x="618" y="428" font-size="18" fill="#0d1117" font-weight="700" text-anchor="middle" >9</text>
+<text x="627" y="488" font-size="13" fill="#d29922" font-weight="700" text-anchor="start" >RXD</text>
+<text x="186" y="428" font-size="14" fill="#c9d1d9" font-weight="700" text-anchor="end" >pin 1 ▸</text>
+<polyline points="618,448 618,520 820,520" fill="none" stroke="#d29922" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="820" y="501" width="120" height="38" rx="8" fill="#d29922" stroke="none" stroke-width="0" />
+<text x="880" y="526" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU RX</text>
+<text x="808" y="511" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board TX (PA9)</text>
+<polyline points="526,448 526,570 820,570" fill="none" stroke="#39c5cf" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="820" y="551" width="120" height="38" rx="8" fill="#39c5cf" stroke="none" stroke-width="0" />
+<text x="880" y="576" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU TX</text>
+<text x="808" y="561" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >board RX (PA10)</text>
+<polyline points="434,448 434,620 820,620" fill="none" stroke="#8b949e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="820" y="601" width="120" height="38" rx="8" fill="#8b949e" stroke="none" stroke-width="0" />
+<text x="880" y="626" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU GND</text>
+<text x="808" y="611" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >ground</text>
+<polyline points="250,448 250,670 820,670" fill="none" stroke="#f85149" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="820" y="651" width="120" height="38" rx="8" fill="#f85149" stroke="none" stroke-width="0" />
+<text x="880" y="676" font-size="15" fill="#0d1117" font-weight="700" text-anchor="middle" >MMU +5 V</text>
+<text x="808" y="661" font-size="12" fill="#8b949e" font-weight="400" text-anchor="end" >logic supply</text>
+<text x="880" y="740" font-size="14" fill="#8b949e" font-weight="400" text-anchor="middle" >MMU signal cable</text>
+<rect x="990" y="160" width="554" height="720" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1" />
+<text x="1018" y="204" font-size="15" fill="#39c5cf" font-weight="700" text-anchor="start" letter-spacing="2">MMU2S / MMU3 WIRING</text>
+<circle cx="1026" cy="244" r="7" fill="#d29922"/>
+<text x="1044" y="250" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >Pin 9</text>
+<text x="1180" y="250" font-size="15" fill="#d29922" font-weight="700" text-anchor="start" >RXD</text>
+<text x="1252" y="250" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >→ MMU RX</text>
+<text x="1044" y="272" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >PA9, board TX</text>
+<circle cx="1026" cy="306" r="7" fill="#39c5cf"/>
+<text x="1044" y="312" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >Pin 7</text>
+<text x="1180" y="312" font-size="15" fill="#39c5cf" font-weight="700" text-anchor="start" >TXD</text>
+<text x="1252" y="312" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >← MMU TX</text>
+<text x="1044" y="334" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >PA10, board RX</text>
+<circle cx="1026" cy="368" r="7" fill="#8b949e"/>
+<text x="1044" y="374" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >Pin 5 or 10</text>
+<text x="1180" y="374" font-size="15" fill="#8b949e" font-weight="700" text-anchor="start" >GND</text>
+<text x="1252" y="374" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >↔ MMU GND</text>
+<text x="1044" y="396" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >ground</text>
+<circle cx="1026" cy="430" r="7" fill="#f85149"/>
+<text x="1044" y="436" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >Pin 1 or 3</text>
+<text x="1180" y="436" font-size="15" fill="#f85149" font-weight="700" text-anchor="start" >DC5V</text>
+<text x="1252" y="436" font-size="17" fill="#e6edf3" font-weight="700" text-anchor="start" >→ MMU +5 V</text>
+<text x="1044" y="458" font-size="13" fill="#8b949e" font-weight="400" text-anchor="start" >board 5 V supply</text>
+<text x="1018" y="504" font-size="16" fill="#d29922" font-weight="700" text-anchor="start" >Careful with TXD / RXD</text>
+<text x="1018" y="528" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >The schematic names these two pins for a Raspberry Pi.</text>
+<text x="1018" y="549" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >Pin 7 "TXD" is the board's input:</text>
+<text x="1018" y="570" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >it takes the MMU's TX. Go by the pin numbers.</text>
+<text x="1018" y="603" font-size="16" fill="#f85149" font-weight="700" text-anchor="start" >Power</text>
+<text x="1018" y="627" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >The MMU board has no regulator: its logic runs</text>
+<text x="1018" y="648" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >from this 5 V wire. Motor power (24 V) comes</text>
+<text x="1018" y="669" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >from the PSU, as on the MK3S.</text>
+<text x="1018" y="702" font-size="16" fill="#8b949e" font-weight="700" text-anchor="start" >No divider, no reset wire</text>
+<text x="1018" y="726" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >PA10 is 5 V tolerant (a 1 kΩ series resistor is</text>
+<text x="1018" y="747" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >optional). 10 Ω resistors R34 / R41 are on the</text>
+<text x="1018" y="768" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >board. The MMU is reset over its protocol.</text>
+<text x="1018" y="801" font-size="16" fill="#39c5cf" font-weight="700" text-anchor="start" >Switch it on</text>
+<text x="1018" y="825" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >LCD: Settings &gt; MMU &gt; On. 115200 Bd.</text>
+<text x="1018" y="846" font-size="14" fill="#c9d1d9" font-weight="400" text-anchor="start" >Under development: not tested on a printer yet.</text>
+<text x="990" y="912" font-size="12" fill="#484f58" font-weight="400" text-anchor="start" >Source: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing.</text>
+</svg>
