@@ -164,7 +164,7 @@ y = section(RX, y, PW, 'Display and connections', 'lcd', [
     ('16', 'SD card', ['Use this slot or the one of the LCD, not both'])])
 y = section(RX, y, PW, 'USB and MMU', 'comm', [
     ('17', 'USB-C', ['PC / OctoPrint, and flashing']),
-    ('18', 'MMU2S / MMU3 (optional)', ['Pi header: TX1 → MMU RX, RX1 ← MMU TX.', 'DC5V → MMU +5 V. Reset wire unused, GND via the PSU.', 'Under development: not tested on a printer yet.'])])
+    ('18', 'MMU3 (optional)', ['Pi header pin 9 → MMU RX (blue), pin 7 ← MMU TX (white),', 'pin 5 GND (black). MMU3 cable: no 5 V, reset unused.', 'Under development: not tested on a printer yet.'])])
 y = section(RX, y, PW, 'Sensors', 'sensor', [
     ('10', 'Hotend thermistor', ['T0']),
     ('11', 'Heatbed thermistor', ['T1']),

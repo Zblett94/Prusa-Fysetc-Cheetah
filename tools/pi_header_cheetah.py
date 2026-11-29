@@ -77,9 +77,9 @@ text(x0 - 64, y_odd + 6, 'pin 1 ▸', 14, C['silk'], 700, 'end')
 
 # wires to the MMU cable
 wx = 760
-wires = [(9, 520, 'MMU RX · white', C['rx'], 'board TX (PA9)'),
-         (7, 580, 'MMU TX · black', C['tx'], 'board RX (PA10)'),
-         (1, 640, '+5 V · blue', C['v5'], 'logic supply')]
+wires = [(9, 520, 'MMU RX · blue', C['rx'], 'board TX (PA9)'),
+         (7, 580, 'MMU TX · white', C['tx'], 'board RX (PA10)'),
+         (5, 640, 'GND · black', C['gnd'], 'ground')]
 for n, wy, name, col, note in wires:
     x, y = pins[n]
     line([(x, y + 26), (x, wy), (wx, wy)], col, 5)
@@ -89,16 +89,16 @@ for n, wy, name, col, note in wires:
 rect(wx, 700 - 19, 170, 38, 'none', C['faint'], 1.5, 8, 'stroke-dasharray="6 5"')
 text(wx + 85, 706, 'RESET · brown', 15, C['dim'], 700, 'middle')
 text(wx - 12, 691, 'not used: insulate', 12, C['dim'], anchor='end')
-text(wx + 85, 752, 'Prusa MMU signal cable', 14, C['dim'], anchor='middle')
-text(wx + 85, 772, '(4 wires, no GND)', 12, C['faint'], anchor='middle')
+text(wx + 85, 752, 'Prusa MMU3 signal cable', 14, C['dim'], anchor='middle')
+text(wx + 85, 772, 'MMU3 cable (Einsy): 4 wires', 12, C['faint'], anchor='middle')
 
 # --- right panel: table and notes -------------------------------------------------------------
 px, pw = 990, W - 56 - 990
 rect(px, 160, pw, 720, C['panel'], C['line'], 1, 14)
-text(px + 28, 204, 'MMU2S / MMU3 WIRING', 15, C['tx'], 700, extra='letter-spacing="2"')
+text(px + 28, 204, 'MMU3 WIRING', 15, C['tx'], 700, extra='letter-spacing="2"')
 rows = [('Pin 9', 'RXD', 'PA9, board TX', '→ MMU RX', C['rx']),
         ('Pin 7', 'TXD', 'PA10, board RX', '← MMU TX', C['tx']),
-        ('Pin 1 or 3', 'DC5V', 'board 5 V supply', '→ MMU +5 V', C['v5']),
+        ('Pin 5 or 10', 'GND', 'ground', '↔ black wire', C['gnd']),
         ('—', 'RESET', 'MMU reset wire', 'not connected', C['gnd'])]
 y = 250
 for pin, silk, mcu, mmu, col in rows:
@@ -112,9 +112,9 @@ notes = [
     ('Careful with TXD / RXD', C['rx'],
      ['The schematic names these two pins for a Raspberry Pi.', 'Pin 7 "TXD" is the board\'s input:',
       'it takes the MMU\'s TX. Go by the pin numbers.']),
-    ('5 V and ground', C['v5'],
-     ['The MMU board has no regulator: its logic runs only', 'from the 5 V wire. The signal cable has no GND:',
-      'ground comes with the 24 V from the same PSU.']),
+    ('No 5 V wire', C['v5'],
+     ['The MMU3 cable has GND and no 5 V: leave pins 1 / 3', 'free. (The older MMU2S cable is different: it has',
+      '+5 V on blue and no GND.)']),
     ('No divider, reset wire unused', C['dim'],
      ['PA10 is 5 V tolerant. The firmware resets the MMU', 'over its protocol: insulate the reset wire',
       '(no free pin on the Cheetah).']),
@@ -129,6 +129,6 @@ for title, col, lines_ in notes:
         text(px + 28, y, l, 14, C['silk'])
         y += 21
     y += 12
-text(56, 912, 'Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; Prusa MM-control rev.03 netlist (P1).', 12, C['faint'])
+text(56, 912, 'Sources: FYSETC Cheetah_V3.0 schematic (sheet 5, P1) and placement drawing; EINSy RAMBo 1.1a schematic (P3) and a stock MMU3 Einsy cable.', 12, C['faint'])
 out.append('</svg>')
 print('\n'.join(out))

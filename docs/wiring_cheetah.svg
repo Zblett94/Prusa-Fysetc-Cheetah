@@ -275,9 +275,9 @@
 <text x="1524.0" y="386.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">PC / OctoPrint, and flashing</text>
 <circle cx="1500.0" cy="409.0" r="12" fill="#39c5cf" stroke="#0d1117" stroke-width="2"/>
 <text x="1500.0" y="413.5" font-size="11.5" text-anchor="middle" font-weight="700" fill="#0d1117">18</text>
-<text x="1524.0" y="414.0" font-size="14.5" text-anchor="start" font-weight="600" fill="#e6edf3">MMU2S / MMU3 (optional)</text>
-<text x="1524.0" y="433.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">Pi header: TX1 → MMU RX, RX1 ← MMU TX.</text>
-<text x="1524.0" y="450.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">DC5V → MMU +5 V. Reset wire unused, GND via the PSU.</text>
+<text x="1524.0" y="414.0" font-size="14.5" text-anchor="start" font-weight="600" fill="#e6edf3">MMU3 (optional)</text>
+<text x="1524.0" y="433.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">Pi header pin 9 → MMU RX (blue), pin 7 ← MMU TX (white),</text>
+<text x="1524.0" y="450.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">pin 5 GND (black). MMU3 cable: no 5 V, reset unused.</text>
 <text x="1524.0" y="467.0" font-size="12.5" text-anchor="start" font-weight="400" fill="#8b949e">Under development: not tested on a printer yet.</text>
 <rect x="1470.0" y="495.0" width="470.0" height="320.0" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1" />
 <rect x="1470.0" y="507.0" width="4.0" height="20.0" rx="2" fill="#3fb950" stroke="none" stroke-width="1.5" />
