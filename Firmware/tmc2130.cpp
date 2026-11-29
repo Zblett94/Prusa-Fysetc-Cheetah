@@ -326,11 +326,29 @@ static void tmc2209_load_xy_current()
 	static bool loaded;
 	if (loaded) return;
 	loaded = true;
+	if (eeprom_read_byte((uint8_t *)EEPROM_E_CURRENT) == XY_CURRENT_MAGIC) { // E running current
+		const uint16_t mA = eeprom_read_word((uint16_t *)(EEPROM_E_CURRENT + 1));
+		if (mA >= TMC_E_CURRENT_MIN && mA <= TMC_E_CURRENT_MAX) currents[E_AXIS].setiRun(tmc2130_cur2val(mA));
+	}
 	if (eeprom_read_byte((uint8_t *)EEPROM_XY_CURRENT) != XY_CURRENT_MAGIC) return;
 	for (uint8_t axis = X_AXIS; axis <= Y_AXIS; axis++) {
 		const uint16_t mA = eeprom_read_word((uint16_t *)(EEPROM_XY_CURRENT + 1 + 2 * axis));
 		if (mA >= TMC_XY_CURRENT_MIN && mA <= TMC_XY_CURRENT_MAX) tmc2209_apply_xy_current(axis, mA);
 	}
+}
+//! E running current (Settings > Motor current); the holding current stays the variant's
+uint16_t tmc2130_get_e_current()
+{
+	return (uint16_t)(tmc2130_val2cur(currents[E_AXIS].getOriginaliRun()) + 0.5f);
+}
+void tmc2130_set_e_current(uint16_t mA)
+{
+	if (mA < TMC_E_CURRENT_MIN) mA = TMC_E_CURRENT_MIN;
+	if (mA > TMC_E_CURRENT_MAX) mA = TMC_E_CURRENT_MAX;
+	currents[E_AXIS].setiRun(tmc2130_cur2val(mA));
+	tmc2130_setup_chopper(E_AXIS, tmc2130_mres[E_AXIS]);
+	eeprom_update_word((uint16_t *)(EEPROM_E_CURRENT + 1), mA);
+	eeprom_update_byte((uint8_t *)EEPROM_E_CURRENT, XY_CURRENT_MAGIC);
 }
 uint16_t tmc2130_get_xy_current(uint8_t axis)
 {
@@ -354,6 +372,9 @@ void tmc2130_reset_xy_current()
 		tmc2130_setup_chopper(axis, tmc2130_mres[axis]);
 	}
 	eeprom_update_byte((uint8_t *)EEPROM_XY_CURRENT, 0xFF);
+	currents[E_AXIS].setiRun(tmc2130_default_current_r[E_AXIS]); // E too ("Defaults" of the menu)
+	tmc2130_setup_chopper(E_AXIS, tmc2130_mres[E_AXIS]);
+	eeprom_update_byte((uint8_t *)EEPROM_E_CURRENT, 0xFF);
 }
 
 static void tmc2209_load_sg_thr_home()

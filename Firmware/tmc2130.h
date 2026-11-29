@@ -25,6 +25,11 @@ void tmc2130_reset_sg_thr_home();
 #define TMC_XY_HOLD_PERCENT 60 // X/Y holding current in % of the running current
 uint16_t tmc2130_get_xy_current(uint8_t axis);
 void tmc2130_set_xy_current(uint8_t axis, uint16_t mA);
+//! E running current in mA RMS, stored in the EEPROM (Settings > Motor current)
+#define TMC_E_CURRENT_MIN 200
+#define TMC_E_CURRENT_MAX 800
+uint16_t tmc2130_get_e_current();
+void tmc2130_set_e_current(uint16_t mA);
 void tmc2130_reset_xy_current();
 //! X / Y spreadCycle chopper presets (TOFF, HSTRT, HEND, TBL), stored in the EEPROM:
 //! less hysteresis = less hiss and whine at standstill (Settings > Motor current)

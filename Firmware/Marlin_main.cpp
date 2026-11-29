@@ -118,6 +118,7 @@
 #endif
 
 #include "mmu2.h"
+#include "mmu2_settings.h"
 
 #define VERSION_STRING  "1.0.2"
 
@@ -1139,6 +1140,7 @@ void setup()
 	SERIAL_ECHO_START;
 	puts_P(PSTR(" " FW_VERSION_FULL "_" FW_COMMIT_HASH));
 
+	MMU2::settings_load(); // STM32 port: MMU distances of Settings > MMU settings
 	// by default the MMU shall remain disabled - PFW-1418
 	if (eeprom_init_default_byte((uint8_t *)EEPROM_MMU_ENABLED, 0)) {
 		MMU2::mmu2.Start();

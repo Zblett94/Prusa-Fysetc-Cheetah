@@ -729,6 +729,7 @@
 //#define MMU_HWRESET
 #define MMU_DEBUG //print communication between MMU and printer on serial
 #define MMU_HAS_CUTTER
+#define MMU_SETTINGS_MENU // STM32 port: Settings > MMU settings (distances, MMU E speed limit)
 
 // This is experimental feature requested by our test department.
 // There is no known use for ordinary user. If enabled by this macro

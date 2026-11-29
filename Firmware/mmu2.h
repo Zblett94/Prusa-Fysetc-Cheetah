@@ -96,6 +96,9 @@ public:
     /// @returns true upon success
     bool WriteRegister(uint8_t address, uint16_t data);
 
+    /// STM32 port: extra load distance for the next connection (Settings > MMU settings)
+    inline void PlanExtraLoadDistance(uint8_t mm) { logic.PlanExtraLoadDistance(mm); }
+
     /// The main loop of MMU processing.
     /// Doesn't loop (block) inside, performs just one step of logic state machines.
     /// Also, internally it prevents recursive entries.

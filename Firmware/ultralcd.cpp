@@ -40,6 +40,7 @@
 #include "sound.h"
 
 #include "mmu2.h"
+#include "mmu2_settings.h"
 #include "SpoolJoin.h"
 
 #include "static_assert.h"
@@ -4639,6 +4640,13 @@ static void lcd_xy_current_edit(uint8_t axis)
         PSTR("More = more torque"), tmc2130_get_xy_current(axis), TMC_XY_CURRENT_MIN, TMC_XY_CURRENT_MAX, 10, PSTR("mA RMS"), 0);
     tmc2130_set_xy_current(axis, (uint16_t)(v + 0.5f));
 }
+static void lcd_e_current_edit()
+{
+    if (printer_active()) return;
+    const float v = lcd_e_steps_enter(PSTR("E motor current"), PSTR("More = more torque"),
+        tmc2130_get_e_current(), TMC_E_CURRENT_MIN, TMC_E_CURRENT_MAX, 10, PSTR("mA RMS"), 0);
+    tmc2130_set_e_current((uint16_t)(v + 0.5f));
+}
 static void lcd_xy_current_x() { lcd_xy_current_edit(X_AXIS); }
 static void lcd_xy_current_y() { lcd_xy_current_edit(Y_AXIS); }
 static void lcd_xy_current_defaults() { tmc2130_reset_xy_current(); tmc2130_reset_chop_presets(); }
@@ -4647,13 +4655,15 @@ static void lcd_chop_y() { if (!printer_active()) tmc2130_next_chop_preset(Y_AXI
 
 static void lcd_motor_current_menu()
 {
-    char x[8], y[8];
+    char x[8], y[8], e[8];
     snprintf(x, sizeof(x), "%umA", tmc2130_get_xy_current(X_AXIS));
     snprintf(y, sizeof(y), "%umA", tmc2130_get_xy_current(Y_AXIS));
+    snprintf(e, sizeof(e), "%umA", tmc2130_get_e_current());
     MENU_BEGIN();
     MENU_ITEM_BACK_P(_T(MSG_SETTINGS));
     MENU_ITEM_TOGGLE_P(PSTR("X current"), x, lcd_xy_current_x);
     MENU_ITEM_TOGGLE_P(PSTR("Y current"), y, lcd_xy_current_y);
+    MENU_ITEM_TOGGLE_P(PSTR("E current"), e, lcd_e_current_edit);
     // spreadCycle chopper: click cycles Default / Quiet / Quieter / LowFreq (applied at once)
     MENU_ITEM_TOGGLE_P(PSTR("X chopper"), tmc2130_chop_preset_name(tmc2130_get_chop_preset(X_AXIS)), lcd_chop_x);
     MENU_ITEM_TOGGLE_P(PSTR("Y chopper"), tmc2130_chop_preset_name(tmc2130_get_chop_preset(Y_AXIS)), lcd_chop_y);
@@ -4698,6 +4708,43 @@ static void lcd_homing_sensitivity_menu()
 }
 #endif //TMC2209
 #endif //E_STEPS_MENU
+
+#if defined(MMU_SETTINGS_MENU) && defined(E_STEPS_MENU)
+//------------------------------------------------------------------------------
+// STM32 port: Settings > MMU settings: distances of the MMU load and the speed limit of the
+// extruder moves of the MMU code (mmu2_settings.cpp). Stored at once.
+//------------------------------------------------------------------------------
+static void lcd_mmu_setting_edit(MMU2::Setting s, const char *title, const char *hint)
+{
+    if (printer_active()) return;
+    const bool speed = s == MMU2::Setting::MaxFeedRate;
+    const float v = lcd_e_steps_enter(title, hint, MMU2::setting(s), MMU2::setting_min(s), MMU2::setting_max(s),
+        speed ? 1.0f : 0.5f, speed ? PSTR("mm/s") : PSTR("mm"), speed ? 0 : 1);
+    MMU2::setting_set(s, v);
+}
+static void lcd_mmu_fsensor() { lcd_mmu_setting_edit(MMU2::Setting::FSensorToGears, PSTR("Sensor to gears"), PSTR("FSensor->gear bite")); }
+static void lcd_mmu_past_gears() { lcd_mmu_setting_edit(MMU2::Setting::PastGears, PSTR("Past gears"), PSTR("MMU push past gears")); }
+static void lcd_mmu_ptfe() { lcd_mmu_setting_edit(MMU2::Setting::GearsToHeatbreak, PSTR("Gears to heatbreak"), PSTR("PTFE tube length")); }
+static void lcd_mmu_heatbreak() { lcd_mmu_setting_edit(MMU2::Setting::Heatbreak, PSTR("Heatbreak length"), PSTR("Heatbreak->nozzle")); }
+static void lcd_mmu_speed() { lcd_mmu_setting_edit(MMU2::Setting::MaxFeedRate, PSTR("Max E speed (MMU)"), PSTR("Lower if E stalls")); }
+static void lcd_mmu_defaults() { if (!printer_active()) MMU2::settings_defaults(); }
+
+static void lcd_mmu_settings_menu()
+{
+    char v[5][8];
+    for (uint8_t i = 0; i < 4; i++) snprintf(v[i], sizeof(v[i]), "%.1f", (double)MMU2::setting((MMU2::Setting)i));
+    snprintf(v[4], sizeof(v[4]), "%.0f", (double)MMU2::setting(MMU2::Setting::MaxFeedRate));
+    MENU_BEGIN();
+    MENU_ITEM_BACK_P(_T(MSG_SETTINGS));
+    MENU_ITEM_TOGGLE_P(PSTR("Sensor-gears"), v[0], lcd_mmu_fsensor);
+    MENU_ITEM_TOGGLE_P(PSTR("Past gears"), v[1], lcd_mmu_past_gears);
+    MENU_ITEM_TOGGLE_P(PSTR("To heatbreak"), v[2], lcd_mmu_ptfe);
+    MENU_ITEM_TOGGLE_P(PSTR("Heatbreak"), v[3], lcd_mmu_heatbreak);
+    MENU_ITEM_TOGGLE_P(PSTR("Max E speed"), v[4], lcd_mmu_speed);
+    MENU_ITEM_FUNCTION_P(PSTR("Defaults"), lcd_mmu_defaults);
+    MENU_END();
+}
+#endif //MMU_SETTINGS_MENU
 
 void lcd_hw_setup_menu(void)                      // can not be "static"
 {
@@ -4791,6 +4838,9 @@ static void lcd_settings_menu()
 #endif
 #if defined(E_STEPS_MENU) && defined(TMC2209)
     if (!printer_active()) MENU_ITEM_SUBMENU_P(PSTR("Motor current"), lcd_motor_current_menu);
+#endif
+#if defined(MMU_SETTINGS_MENU) && defined(E_STEPS_MENU)
+    if (!printer_active()) MENU_ITEM_SUBMENU_P(PSTR("MMU settings"), lcd_mmu_settings_menu);
 #endif
 
     if(!farm_mode)

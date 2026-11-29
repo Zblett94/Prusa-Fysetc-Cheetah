@@ -38,7 +38,9 @@ X, Y and Z (higher = more sensitive; raise it if an axis bounces or grinds at th
 it stops, lower it if it stops early), with Home X / Home Y to try the value. Stored at once.
 Added: Settings > Motor current: X / Y running and holding current in mA RMS (default 450 / 510;
 the MK3.5 runs these motors at 300 / 370). More current = more torque against skipped steps at
-the MK3.5 accelerations, warmer motors. Stored at once; Defaults restores the firmware values.
+the MK3.5 accelerations, warmer motors. Also the E running current (default 510 mA, 200..800).
+Stored at once; Defaults restores the firmware values.
+Added: Settings > MMU settings (see [MMU distances](#mmu-distances)).
 Added: Settings > Input shaper, PA: shaper type and frequency of X and Y and the pressure
 advance, with test prints to find the values: see [TUNING.md](TUNING.md).
 
@@ -58,10 +60,25 @@ The motor (FYSETC G36HSY4405-6D-1200A) is rated 1 A; 0.51 A RMS (0.72 A peak) gi
 torque for high flow hotends and for the MMU loads (at 0.45 A it stalled in the MMU load check).
 Check the motor temperature after a long print the first time (comfortably touchable is fine).
 
-With the MMU, every extruder move of the MMU code (load check, unloads, LCD unload ramming) is
-limited to 35 mm/s (`MMU2_EXTRUDER_MAX_FEED_RATE`, the MK3S runs the load check at 50 mm/s and
-the unload retries at 80 mm/s), and the load check ignores filament sensor drop-outs shorter than
-100 ms (`MMU2_FSENSOR_DEBOUNCE_MS`). Leave the "E-cool mode" of the
+### MMU distances
+
+Settings > MMU settings sets the extruder side of the MMU load, stored at once (no reflashing):
+
+| Item | Default (MK3S extruder) | Meaning |
+|---|---|---|
+| Sensor-gears | 0.0 mm | filament sensor trigger point to where the extruder gears bite |
+| Past gears | 5.0 mm | how far the MMU pushes past that point before the idler lets go |
+| To heatbreak | 42.3 mm | extruder gears to the heatbreak (PTFE tube), loaded at 13.5 mm/s |
+| Heatbreak | 17.7 mm | heatbreak to the nozzle, loaded at 3.3 mm/s |
+| Max E speed | 35 mm/s | limit of every extruder move of the MMU code |
+
+Sensor-gears + Past gears is the "extra load distance" the MMU pushes after the filament sensor
+triggers; it is sent to the MMU at once (M708) and at every connection. The load check pushes the
+filament (To heatbreak + Heatbreak - 5 mm + Sensor-gears - extra load distance) forward and back
+and fails if the filament sensor reads "no filament" for 100 ms (`MMU2_FSENSOR_DEBOUNCE_MS`).
+The MMU's own part (to FINDA, through the bowden tube to the printer's filament sensor) needs no
+setting: it stops on the sensors. Max E speed: the MK3S runs the load check at 50 mm/s and the
+unload retries at 80 mm/s, too fast for the BMG 3:1 with its pancake motor. Leave the "E-cool mode" of the
 Experimental menu off (it drives the extruder with a fixed voltage instead of the current
 setting).
 

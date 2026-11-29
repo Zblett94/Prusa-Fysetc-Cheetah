@@ -747,6 +747,7 @@
 //#define MMU_HWRESET
 #define MMU_DEBUG //print communication between MMU and printer on serial
 #define MMU_HAS_CUTTER
+#define MMU_SETTINGS_MENU // STM32 port: Settings > MMU settings (distances, MMU E speed limit)
 // CHEETAH: the BMG 3:1 extruder with its pancake motor stalls at the MK3S speeds of the MMU
 // sequences: limit every extruder move of the MMU code (load check, unloads, LCD ramming)
 #define MMU2_EXTRUDER_MAX_FEED_RATE 35.0F // mm/s

@@ -686,7 +686,13 @@ static Sheets * const EEPROM_Sheets_base = (Sheets*)(EEPROM_SHEETS_BASE);
 // STM32 port: X and Y spreadCycle chopper preset (Settings > Motor current): magic + 2 x uint8
 #define EEPROM_XY_CHOPPER_SIZE 3
 #define EEPROM_XY_CHOPPER (EEPROM_XY_CURRENT-EEPROM_XY_CHOPPER_SIZE)
-#define EEPROM_LAST_ITEM EEPROM_XY_CHOPPER
+// STM32 port: E running current set on the LCD (Settings > Motor current): magic + uint16 mA RMS
+#define EEPROM_E_CURRENT_SIZE 3
+#define EEPROM_E_CURRENT (EEPROM_XY_CHOPPER-EEPROM_E_CURRENT_SIZE)
+// STM32 port: Settings > MMU settings (mmu2_settings.cpp): magic + 5 x uint16 (tenths)
+#define EEPROM_MMU_SETTINGS_SIZE 11
+#define EEPROM_MMU_SETTINGS (EEPROM_E_CURRENT-EEPROM_MMU_SETTINGS_SIZE)
+#define EEPROM_LAST_ITEM EEPROM_MMU_SETTINGS
 // !!!!!
 // !!!!! this is end of EEPROM section ... all updates MUST BE inserted before this mark !!!!!
 // !!!!!

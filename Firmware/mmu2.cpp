@@ -8,6 +8,7 @@
 #include "mmu2_power.h"
 #include "mmu2_progress_converter.h"
 #include "mmu2_reporting.h"
+#include "mmu2_settings.h"
 
 #include "strlen_cx.h"
 #include "SpoolJoin.h"
@@ -271,7 +272,7 @@ bool MMU2::VerifyFilamentEnteredPTFE() {
 
     // MMU has finished its load, push the filament further by some defined constant length
     // If the filament sensor reads 0 at any moment, then report FAILURE
-    const float tryload_length = MMU2_CHECK_FILAMENT_PRESENCE_EXTRUSION_LENGTH - logic.ExtraLoadDistance();
+    const float tryload_length = check_filament_presence_length() - logic.ExtraLoadDistance(); // STM32 port: LCD settings
     TryLoadUnloadReporter tlur(tryload_length);
 
     /* The position is a triangle wave
@@ -988,8 +989,13 @@ void MMU2::execute_extruder_sequence(const E_Step *sequence, uint8_t stepCount) 
 void MMU2::execute_load_to_nozzle_sequence() {
     planner_synchronize();
     // Compensate for configurable Extra Loading Distance
-    planner_set_current_position_E(planner_get_current_position_E() - (logic.ExtraLoadDistance() - MMU2_FILAMENT_SENSOR_POSITION));
-    execute_extruder_sequence(load_to_nozzle_sequence, sizeof(load_to_nozzle_sequence) / sizeof(load_to_nozzle_sequence[0]));
+    planner_set_current_position_E(planner_get_current_position_E() - (logic.ExtraLoadDistance() - setting(Setting::FSensorToGears)));
+    // STM32 port: load_to_nozzle_sequence with the lengths of Settings > MMU settings
+    // (fast through the PTFE tube, slow once the filament reaches the heatbreak)
+    extruder_move(setting(Setting::GearsToHeatbreak), pgm_read_float(&load_to_nozzle_sequence[0].feedRate));
+    extruder_move(setting(Setting::Heatbreak), pgm_read_float(&load_to_nozzle_sequence[1].feedRate));
+    planner_synchronize();
+    Disable_E0();
 }
 
 void MMU2::ReportError(ErrorCode ec, ErrorSource res) {
