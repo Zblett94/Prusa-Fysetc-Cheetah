@@ -1095,6 +1095,10 @@ void MMU2::OnMMUProgressMsg(ProgressCode pc) {
     } else {
         OnMMUProgressMsgSame(pc);
     }
+    // STM32 port: filament sensor state at the end of the progress line (after the text,
+    // which ReportProgress may just have rewritten)
+    if ((CommandInProgress)logic.CommandInProgress() != CommandInProgress::NoCommand)
+        ReportFSensorOnLcd(WhereIsFilament() == FilamentState::AT_FSENSOR);
 }
 
 void MMU2::OnMMUProgressMsgChanged(ProgressCode pc) {

@@ -1,3 +1,4 @@
+#include <string.h>
 #include <avr/pgmspace.h>
 #include "eeprom.h"
 #include "mmu2.h"
@@ -299,6 +300,19 @@ void ReportProgressHook(CommandInProgress cip, ProgressCode ec) {
         custom_message_type = CustomMsg::MMUProgress;
         lcd_setstatuspgm( _T(ProgressCodeToText(ec)) );
     }
+}
+
+// STM32 port: the filament sensor in the last column of the MMU progress line on the LCD
+// ("Feeding to FSensor 1"): 1 = filament seen, 0 = no filament. Updated at every MMU status.
+void ReportFSensorOnLcd(bool present) {
+    if (custom_message_type != CustomMsg::MMUProgress) return;
+    char buf[LCD_WIDTH + 1];
+    lcd_getstatus(buf);
+    buf[LCD_WIDTH] = 0;
+    // the message is zero padded: fill the gap with spaces, else the line ends before the mark
+    for (uint8_t i = strlen(buf); i < LCD_WIDTH - 1; i++) lcd_insert_char_into_status(i, ' ');
+    lcd_insert_char_into_status(LCD_WIDTH - 1, present ? '1' : '0');
+    if (!lcd_update_enabled) lcdui_print_status_line();
 }
 
 TryLoadUnloadReporter::TryLoadUnloadReporter(float delta_mm)

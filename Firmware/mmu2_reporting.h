@@ -47,6 +47,9 @@ void ReportErrorHook(CommandInProgress cip, ErrorCode ec, uint8_t es);
 /// Called when the MMU sends operation progress update
 void ReportProgressHook(CommandInProgress cip, ProgressCode ec);
 
+/// STM32 port: show the filament sensor (1/0) at the end of the MMU progress line on the LCD
+void ReportFSensorOnLcd(bool present);
+
 struct TryLoadUnloadReporter {
     TryLoadUnloadReporter(float delta_mm);
     ~TryLoadUnloadReporter();
