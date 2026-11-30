@@ -9,6 +9,11 @@
 #include "mmu2_progress_converter.h"
 #include "mmu2_reporting.h"
 #include "mmu2_settings.h"
+#ifdef MMU_DEBUG // STM32 port: load diagnosis lines
+#include "Marlin.h"
+#include "stepper.h"
+#include "Filament_sensor.h"
+#endif
 
 #include "strlen_cx.h"
 #include "SpoolJoin.h"
@@ -266,6 +271,9 @@ bool MMU2::RetryIfPossible(ErrorCode ec) {
 
 bool MMU2::VerifyFilamentEnteredPTFE() {
     planner_synchronize();
+#ifdef MMU_DEBUG
+    printf_P(PSTR("MMU2:dbg check Emot=%.2f FS=%u\n"), (double)st_get_position_mm(E_AXIS), (unsigned)fsensor.getFilamentPresent());
+#endif
 
     if (WhereIsFilament() != FilamentState::AT_FSENSOR)
         return false;
@@ -1076,6 +1084,12 @@ void MMU2::ReportProgress(ProgressCode pc) {
 }
 
 void MMU2::OnMMUProgressMsg(ProgressCode pc) {
+#ifdef MMU_DEBUG
+    // STM32 port, load diagnosis: extruder motor position (mm), planned E position and the
+    // filament sensor at every MMU status of a load or unload
+    printf_P(PSTR("MMU2:dbg pc=%u Emot=%.2f Eplan=%.2f FS=%u\n"), (unsigned)pc,
+        (double)st_get_position_mm(E_AXIS), (double)current_position[E_AXIS], (unsigned)fsensor.getFilamentPresent());
+#endif
     if (pc != lastProgressCode) {
         OnMMUProgressMsgChanged(pc);
     } else {
