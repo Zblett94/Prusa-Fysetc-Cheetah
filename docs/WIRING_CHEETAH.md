@@ -70,7 +70,7 @@ Settings > MMU settings sets the extruder side of the MMU load, stored at once (
 | Past gears | 5.0 mm | how far the MMU pushes past that point before the idler lets go |
 | To heatbreak | 42.3 mm | extruder gears to the heatbreak (PTFE tube), loaded at 13.5 mm/s |
 | Heatbreak | 17.7 mm | heatbreak to the nozzle, loaded at 3.3 mm/s |
-| Max E speed | 35 mm/s | limit of every extruder move of the MMU code |
+| Max E speed | 35 mm/s | limit of the extruder moves of the MMU code (not the ramming of the LCD unload) |
 
 Sensor-gears + Past gears is the "extra load distance" the MMU pushes after the filament sensor
 triggers; it is sent to the MMU at once (M708) and at every connection. The load check pushes the

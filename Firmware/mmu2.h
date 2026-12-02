@@ -279,7 +279,8 @@ private:
 
     void filament_ramming();
 
-    void execute_extruder_sequence(const E_Step *sequence, uint8_t stepCount);
+    /// @param limited false: without the MMU speed limit (ramming, STM32 port)
+    void execute_extruder_sequence(const E_Step *sequence, uint8_t stepCount, bool limited = true);
 
     void execute_load_to_nozzle_sequence();
 

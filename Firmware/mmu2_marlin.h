@@ -23,6 +23,9 @@ struct pos3d {
 };
 
 void extruder_move(float distance, float feed_rate);
+/// STM32 port: extruder move without the MMU speed limit (Settings > MMU settings > Max E speed),
+/// for the short ramming sequence that forms the filament tip
+void extruder_move_unlimited(float distance, float feed_rate);
 void extruder_schedule_turning(float feed_rate);
 
 float move_raise_z(float delta);

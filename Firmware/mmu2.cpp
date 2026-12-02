@@ -966,16 +966,21 @@ StepStatus MMU2::LogicStep(bool reportErrors) {
 }
 
 void MMU2::filament_ramming() {
-    execute_extruder_sequence(ramming_sequence, sizeof(ramming_sequence) / sizeof(E_Step));
+    // STM32 port: the ramming runs at its full speed (up to 67 mm/s ramming, 100 mm/s snap back)
+    // like the ramming of the slicer: the MMU speed limit would spoil the filament tip
+    execute_extruder_sequence(ramming_sequence, sizeof(ramming_sequence) / sizeof(E_Step), false);
 }
 
-void MMU2::execute_extruder_sequence(const E_Step *sequence, uint8_t stepCount) {
+void MMU2::execute_extruder_sequence(const E_Step *sequence, uint8_t stepCount, bool limited) {
     planner_synchronize();
 
     // Plan the moves
     const E_Step *step = sequence;
     for (uint8_t i = stepCount; i > 0; --i) {
-        extruder_move(pgm_read_float(&(step->extrude)), pgm_read_float(&(step->feedRate)));
+        if (limited)
+            extruder_move(pgm_read_float(&(step->extrude)), pgm_read_float(&(step->feedRate)));
+        else
+            extruder_move_unlimited(pgm_read_float(&(step->extrude)), pgm_read_float(&(step->feedRate)));
         step++;
     }
 
