@@ -68,9 +68,13 @@ enum StepStatus : uint_fast8_t {
     PrinterError, ///< printer's explicit error - MMU is fine, but the printer was unable to complete the requested operation
     CommunicationRecovered,
     ButtonPushed, ///< The MMU reported the user pushed one of its three buttons.
+    PrematureFinish, ///< STM32 port (from the MK4 FW 6.5.3): shortly before the MMU operation has been accomplished, the printer decided to move on with its own work - used to break from manage_response() before a real Finish occurs
 };
 
-inline constexpr uint32_t linkLayerTimeout = 2000; ///< default link layer communication timeout
+// STM32 port: query the MMU every 250 ms instead of 1 s (the MK4 FW 6.5.3 uses 100 ms):
+// the printer reacts sooner to every step of a filament change. 10 drop outs in a row
+// (DropOutFilter) still allow 5 s without an answer before "MMU not responding".
+inline constexpr uint32_t linkLayerTimeout = 500; ///< default link layer communication timeout
 inline constexpr uint32_t dataLayerTimeout = linkLayerTimeout * 3; ///< data layer communication timeout
 inline constexpr uint32_t heartBeatPeriod = linkLayerTimeout / 2; ///< period of heart beat messages (Q0)
 

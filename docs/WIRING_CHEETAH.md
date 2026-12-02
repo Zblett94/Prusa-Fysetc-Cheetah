@@ -78,7 +78,12 @@ filament (To heatbreak + Heatbreak - 5 mm + Sensor-gears - extra load distance) 
 and fails if the filament sensor reads "no filament" for 100 ms (`MMU2_FSENSOR_DEBOUNCE_MS`).
 The MMU's own part (to FINDA, through the bowden tube to the printer's filament sensor) needs no
 setting: it stops on the sensors. Max E speed: the MK3S runs the load check at 50 mm/s and the
-unload retries at 80 mm/s, too fast for the BMG 3:1 with its pancake motor. Leave the "E-cool mode" of the
+unload retries at 80 mm/s, too fast for the BMG 3:1 with its pancake motor.
+
+Faster filament changes, from the MK4 firmware 6.5.3 (work with MMU firmware 3.0.3): the printer
+queries the MMU every 250 ms (was 1 s), and once the filament reached the extruder it continues
+with its own moves while the MMU still disengages its idler (Prusa: saves more than 1 s per
+load). After a failed load check the printer waits for the MMU to finish before the unload. Leave the "E-cool mode" of the
 Experimental menu off (it drives the extruder with a fixed voltage instead of the current
 setting).
 

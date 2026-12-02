@@ -300,11 +300,12 @@ private:
     /// - typically after MMU's start or after some HW issue on the MMU.
     /// It must ensure, that calls to @ref ReportProgress and/or @ref ReportError are
     /// only executed after @ref BeginReport has been called first.
-    void OnMMUProgressMsg(ProgressCode pc);
+    /// @returns true when manage_response is to be exited prematurely (STM32 port, from the MK4 FW 6.5.3)
+    bool OnMMUProgressMsg(ProgressCode pc);
     /// Progress code changed - act accordingly
-    void OnMMUProgressMsgChanged(ProgressCode pc);
+    bool OnMMUProgressMsgChanged(ProgressCode pc);
     /// Repeated calls when progress code remains the same
-    void OnMMUProgressMsgSame(ProgressCode pc);
+    bool OnMMUProgressMsgSame(ProgressCode pc);
 
     /// @brief Save hotend temperature and set flag to cooldown hotend after 60 minutes
     /// @param turn_off_nozzle if true, the hotend temperature will be set to 0degC after 60 minutes
@@ -366,6 +367,10 @@ private:
     Buttons printerButtonOperation = Buttons::NoButton;
 
     StepStatus logicStepLastStatus;
+    /// STM32 port (MK4 FW 6.5.3): a ToolChange may leave manage_response once the filament reached
+    /// the extruder, while the MMU still disengages its idler. Not when waiting for a failed load
+    /// to finish before the unload.
+    bool allowPrematureFinish;
 
     enum xState state;
 

@@ -48,6 +48,7 @@ MMU2::MMU2()
     , resume_position()
     , resume_hotend_temp(0)
     , logicStepLastStatus(StepStatus::Finished)
+    , allowPrematureFinish(false)
     , state(xState::Stopped)
     , mmu_print_saved(SavedState::None)
     , loadFilamentStarted(false)
@@ -341,6 +342,7 @@ bool MMU2::ToolChangeCommonOnce(uint8_t slot) {
         for (;;) {
             Disable_E0(); // it may seem counterintuitive to disable the E-motor, but it gets enabled in the planner whenever the E-motor is to move
             tool_change_extruder = slot;
+            allowPrematureFinish = true; // STM32 port (MK4 FW 6.5.3)
             logic.ToolChange(slot); // let the MMU pull the filament out and push a new one in
             // STM32 port, from the MK3.5/MK4 firmware: MMU FW 3.0.4+ positions its Idler and then
             // waits (max. 4 s) for the printer's filament sensor to turn off before it pulls. The
@@ -350,7 +352,9 @@ bool MMU2::ToolChangeCommonOnce(uint8_t slot) {
                 extruder_move(MMU2_RETRY_UNLOAD_FINISH_LENGTH, logic.PulleySlowFeedRate());
                 planner_synchronize();
             }
-            if (manage_response(true, true)) {
+            const bool ok = manage_response(true, true);
+            allowPrematureFinish = false;
+            if (ok) {
                 break;
             }
             // otherwise: failed to perform the command - unload first and then let it run again
@@ -369,6 +373,11 @@ bool MMU2::ToolChangeCommonOnce(uint8_t slot) {
         if (VerifyFilamentEnteredPTFE()) {
             return true; // success
         } else { // Prepare a retry attempt
+            loadFilamentStarted = false;
+            // STM32 port (MK4 FW 6.5.3): the ToolChange may have left manage_response early
+            // (PrematureFinish): the MMU must finish its Tn command before it gets the U0
+            while (!manage_response(true, true)) {
+            }
             UnloadInner();
             if (retries == 2 && cutter_enabled()) {
                 CutFilamentInner(slot); // try cutting filament tip at the last attempt
@@ -861,6 +870,8 @@ bool MMU2::manage_response(const bool move_axes, const bool turn_off_nozzle) {
                 // error screen to appear once more so the user can hit 'Retry' button manually.
                 logic.ResetRetryAttempts(); // Reset the retry counter.
             }
+            [[fallthrough]];
+        case PrematureFinish: // STM32 port (MK4 FW 6.5.3): the MMU still disengages its idler
             planner_synchronize();
             return true;
         case Interrupted:
@@ -912,7 +923,9 @@ StepStatus MMU2::LogicStep(bool reportErrors) {
         break;
 
     case Processing:
-        OnMMUProgressMsg(logic.Progress());
+        if (OnMMUProgressMsg(logic.Progress())) {
+            return PrematureFinish;
+        }
         break;
 
     case ButtonPushed:
@@ -1080,19 +1093,16 @@ void MMU2::ReportProgress(ProgressCode pc) {
     LogEchoEvent_P(_O(ProgressCodeToText(pc)));
 }
 
-void MMU2::OnMMUProgressMsg(ProgressCode pc) {
-    if (pc != lastProgressCode) {
-        OnMMUProgressMsgChanged(pc);
-    } else {
-        OnMMUProgressMsgSame(pc);
-    }
+bool MMU2::OnMMUProgressMsg(ProgressCode pc) {
+    const bool prematureFinish = (pc != lastProgressCode) ? OnMMUProgressMsgChanged(pc) : OnMMUProgressMsgSame(pc);
     // STM32 port: filament sensor state at the end of the progress line (after the text,
     // which ReportProgress may just have rewritten)
     if ((CommandInProgress)logic.CommandInProgress() != CommandInProgress::NoCommand)
         ReportFSensorOnLcd(WhereIsFilament() == FilamentState::AT_FSENSOR);
+    return prematureFinish;
 }
 
-void MMU2::OnMMUProgressMsgChanged(ProgressCode pc) {
+bool MMU2::OnMMUProgressMsgChanged(ProgressCode pc) {
     ReportProgress(pc);
     lastProgressCode = pc;
     switch (pc) {
@@ -1115,17 +1125,29 @@ void MMU2::OnMMUProgressMsgChanged(ProgressCode pc) {
         planner_synchronize();
         loadFilamentStarted = true;
         break;
+    case ProgressCode::DisengagingIdler: // only happens after the fsensor triggered correctly -> safe to kill the E-moves
+        // STM32 port (MK4 FW 6.5.3): continue with the printer's moves while the MMU disengages
+        // its idler (saves > 1 s per filament change)
+        if (loadFilamentStarted) {
+            loadFilamentStarted = false;
+            // make sure we kill the moves in case we lost some packets on the communication
+            // which should have been processed in OnMMUProgressMsgSame
+            planner_abort_queued_moves();
+            return allowPrematureFinish; // exit manage_response prematurely
+        }
+        break;
     default:
         // do nothing yet
         break;
     }
+    return false;
 }
 
 void __attribute__((noinline)) MMU2::HelpUnloadToFinda() {
     extruder_move(-MMU2_RETRY_UNLOAD_TO_FINDA_LENGTH, MMU2_RETRY_UNLOAD_TO_FINDA_FEED_RATE);
 }
 
-void MMU2::OnMMUProgressMsgSame(ProgressCode pc) {
+bool MMU2::OnMMUProgressMsgSame(ProgressCode pc) {
     switch (pc) {
     case ProgressCode::UnloadingToFinda:
         if (unloadFilamentStarted && !planner_any_moves()) { // Only plan a move if there is no move ongoing
@@ -1150,7 +1172,9 @@ void MMU2::OnMMUProgressMsgSame(ProgressCode pc) {
                 {
                     extruder_move(logic.ExtraLoadDistance() + 2, logic.PulleySlowFeedRate());
                 }
-                break;
+                // STM32 port (MK4 FW 6.5.3): let the ExtraLoadDistance move finish (manage_response
+                // synchronizes the planner) and then bail out prematurely
+                return allowPrematureFinish;
             case FilamentState::NOT_PRESENT:
                 // fsensor not triggered, continue moving extruder
                 if (!planner_any_moves()) { // Only plan a move if there is no move ongoing
@@ -1172,6 +1196,7 @@ void MMU2::OnMMUProgressMsgSame(ProgressCode pc) {
         // do nothing yet
         break;
     }
+    return false;
 }
 
 } // namespace MMU2
