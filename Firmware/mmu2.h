@@ -347,6 +347,18 @@ private:
 
     void HelpUnloadToFinda();
     void UnloadInner();
+
+    // (declared always: the variant header that defines MMU2_EXTRUDER_RELIEVE is not visible here)
+    /// STM32 port: pull the filament out of the extruder gears with the extruder alone, until the
+    /// filament sensor reads "no filament" (+ a margin, max. 100 mm). Only with the MMU idler
+    /// fully disengaged (never against the MMU pulley) and a hot nozzle.
+    /// @param pushFirst push 2 mm first to break a stuck tip loose (before an automatic retry)
+    /// @returns true when the extruder is free of filament
+    bool RelieveFilamentFromExtruder(bool pushFirst);
+    /// @returns true when the MMU reports its idler fully disengaged (waits up to 3 s)
+    bool WaitIdlerDisengaged();
+    bool relieveBeforeRetry = false; ///< free the extruder before the next automatic Retry
+    bool relieveInProgress = false;
     void CutFilamentInner(uint8_t slot);
 
     void SetCurrentTool(uint8_t ex);

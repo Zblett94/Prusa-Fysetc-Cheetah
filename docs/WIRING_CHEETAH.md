@@ -87,6 +87,23 @@ load). After a failed load check the printer waits for the MMU to finish before 
 Experimental menu off (it drives the extruder with a fixed voltage instead of the current
 setting).
 
+Unload safety (the MMU must never pull, or move its selector, while the extruder still holds the
+filament):
+
+- The filament sensor state sent to the MMU says "filament" at once and "no filament" only after
+  100 ms without a break: a flicker never tells the MMU the extruder is free.
+- Before a tool change (T) and an unload, if the filament sensor still sees filament, the extruder
+  itself pulls the filament out of its gears (in 5 mm steps at the MMU slow speed, until the sensor
+  turns off + 20 mm, max. 100 mm), then the MMU pulls. This happens one after the other, never at
+  the same time: the MMU pulls at 95 mm/s, far faster than the BMG.
+- After an unload error with the filament still at the sensor, the automatic retry first pushes
+  2 mm (breaks a stuck tip loose) and pulls with the extruder as above. If the sensor stays on,
+  there is no automatic retry: the error screen appears before the MMU moves anything.
+- The extruder pulls only when the MMU reports its idler fully disengaged (register 0x1c = 5,
+  waits up to 3 s) and the nozzle is at extrusion temperature: never against the MMU pulley.
+  The serial log shows `Relieve filament`, `Relieve OK`, `Relieve failed` or
+  `Relieve: idler engaged`.
+
 Calibrate the steps after the first start with **Calibration > E-steps cal.** on the
 LCD: it heats the nozzle (temperature to choose), asks to mark the filament 120 mm above
 the top of the extruder, extrudes 100 mm, asks for the distance left from the mark to the

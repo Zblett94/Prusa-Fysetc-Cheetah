@@ -748,6 +748,10 @@
 #define MMU_DEBUG //print communication between MMU and printer on serial
 #define MMU_HAS_CUTTER
 #define MMU_SETTINGS_MENU // STM32 port: Settings > MMU settings (distances, MMU E speed limit)
+// STM32 port: before the MMU pulls (tool change, unload, automatic retry after a stuck unload)
+// the extruder frees the filament from its gears, only with the MMU idler fully disengaged
+#define MMU2_EXTRUDER_RELIEVE
+#define MMU2_IDLER_DISENGAGED 5 // MMU register 0x1c: idler parked, the filament is free
 // CHEETAH: the BMG 3:1 extruder with its pancake motor stalls at the MK3S speeds of the MMU
 // sequences: limit every extruder move of the MMU code (load check, unloads, LCD ramming)
 #define MMU2_EXTRUDER_MAX_FEED_RATE 35.0F // mm/s

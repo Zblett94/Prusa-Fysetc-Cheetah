@@ -730,6 +730,10 @@
 #define MMU_DEBUG //print communication between MMU and printer on serial
 #define MMU_HAS_CUTTER
 #define MMU_SETTINGS_MENU // STM32 port: Settings > MMU settings (distances, MMU E speed limit)
+// STM32 port: before the MMU pulls (tool change, unload, automatic retry after a stuck unload)
+// the extruder frees the filament from its gears, only with the MMU idler fully disengaged
+#define MMU2_EXTRUDER_RELIEVE
+#define MMU2_IDLER_DISENGAGED 5 // MMU register 0x1c: idler parked, the filament is free
 
 // This is experimental feature requested by our test department.
 // There is no known use for ordinary user. If enabled by this macro

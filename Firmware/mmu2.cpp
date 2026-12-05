@@ -250,6 +250,19 @@ bool MMU2::WaitForMMUReady() {
 }
 
 bool MMU2::RetryIfPossible(ErrorCode ec) {
+#ifdef MMU2_EXTRUDER_RELIEVE
+    // STM32 port: the unload got stuck and the filament is still in the extruder: the MMU must
+    // not pull against it again. manage_response first frees it with the extruder, then presses
+    // Retry (or shows the error screen if it cannot be freed).
+    if ((ec == ErrorCode::FSENSOR_DIDNT_SWITCH_OFF || ec == ErrorCode::FINDA_DIDNT_SWITCH_OFF)
+        && logic.RetryAttempts() && WhereIsFilament() == FilamentState::AT_FSENSOR) {
+        if (!relieveInProgress) {
+            relieveBeforeRetry = true;
+        }
+        logic.SetInAutoRetry(true);
+        return true;
+    }
+#endif
     if (logic.RetryAttempts()) {
         SetButtonResponse(ButtonOperations::Retry);
         // check, that Retry is actually allowed on that operation
@@ -342,6 +355,9 @@ bool MMU2::ToolChangeCommonOnce(uint8_t slot) {
         for (;;) {
             Disable_E0(); // it may seem counterintuitive to disable the E-motor, but it gets enabled in the planner whenever the E-motor is to move
             tool_change_extruder = slot;
+#ifdef MMU2_EXTRUDER_RELIEVE
+            RelieveFilamentFromExtruder(false); // STM32 port: free the extruder before the MMU pulls
+#endif
             allowPrematureFinish = true; // STM32 port (MK4 FW 6.5.3)
             logic.ToolChange(slot); // let the MMU pull the filament out and push a new one in
             // STM32 port, from the MK3.5/MK4 firmware: MMU FW 3.0.4+ positions its Idler and then
@@ -503,6 +519,9 @@ bool MMU2::set_filament_type(uint8_t /*slot*/, uint8_t /*type*/) {
 void MMU2::UnloadInner() {
     FSensorBlockRunout blockRunout;
     filament_ramming();
+#ifdef MMU2_EXTRUDER_RELIEVE
+    RelieveFilamentFromExtruder(false); // STM32 port: free the extruder before the MMU pulls
+#endif
 
     // we assume the printer managed to relieve filament tip from the gears,
     // so repeating that part in case of an MMU restart is not necessary
@@ -520,6 +539,51 @@ void MMU2::UnloadInner() {
     SetCurrentTool(MMU2_NO_TOOL);
     tool_change_extruder = MMU2_NO_TOOL;
 }
+
+#ifdef MMU2_EXTRUDER_RELIEVE
+bool MMU2::WaitIdlerDisengaged() {
+    for (uint8_t i = 0; i < 30; ++i) { // the registers are read at every MMU query (250 ms)
+        if (logic.IdlerSlot() == MMU2_IDLER_DISENGAGED) {
+            return true;
+        }
+        safe_delay_keep_alive(100);
+    }
+    return false;
+}
+
+bool MMU2::RelieveFilamentFromExtruder(bool pushFirst) {
+    if (WhereIsFilament() != FilamentState::AT_FSENSOR) {
+        return true; // the extruder is free already
+    }
+    if (thermal_degHotend() < EXTRUDE_MINTEMP) {
+        return false; // cold: the extruder cannot move the filament
+    }
+    planner_synchronize();
+    if (!WaitIdlerDisengaged()) {
+        LogEchoEvent_P(PSTR("Relieve: idler engaged"));
+        return false; // the MMU holds the filament: do not pull against its pulley
+    }
+    LogEchoEvent_P(PSTR("Relieve filament"));
+    const float feedRate = logic.PulleySlowFeedRate();
+    if (pushFirst) {
+        extruder_move(2.0F, 3.0F); // soften and break a stuck tip loose
+        planner_synchronize();
+    }
+    for (uint8_t mm = 0; mm < 100 && WhereIsFilament() == FilamentState::AT_FSENSOR; mm += 5) {
+        extruder_move(-5.0F, feedRate);
+        planner_synchronize();
+    }
+    safe_delay_keep_alive(200); // let the sensor filter confirm "no filament"
+    const bool freed = WhereIsFilament() != FilamentState::AT_FSENSOR;
+    if (freed) {
+        extruder_move(-20.0F, feedRate); // margin: the tip clear of the gears
+        planner_synchronize();
+    }
+    Disable_E0();
+    LogEchoEvent_P(freed ? PSTR("Relieve OK") : PSTR("Relieve failed"));
+    return freed;
+}
+#endif
 
 bool MMU2::unload() {
     if (!WaitForMMUReady()) {
@@ -891,6 +955,22 @@ bool MMU2::manage_response(const bool move_axes, const bool turn_off_nozzle) {
         case CommunicationTimeout:
         case ProtocolError:
         case ButtonPushed:
+#ifdef MMU2_EXTRUDER_RELIEVE
+            if (relieveBeforeRetry && logicStepLastStatus == CommandError) {
+                relieveBeforeRetry = false;
+                relieveInProgress = true;
+                const bool freed = RelieveFilamentFromExtruder(true);
+                relieveInProgress = false;
+                if (freed) {
+                    SetButtonResponse(ButtonOperations::Retry); // the MMU repeats the unload
+                } else {
+                    // not freed: the MMU must not pull again -> error screen, the user decides
+                    logic.SetInAutoRetry(false);
+                    logic.ClearRetryAttempts();
+                }
+                break;
+            }
+#endif
             if (!logic.InAutoRetry()) {
                 // Don't proceed to the park/save if we are doing an autoretry.
                 SaveAndPark(move_axes);

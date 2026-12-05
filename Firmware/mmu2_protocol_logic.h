@@ -169,6 +169,12 @@ public:
         return regs8[0];
     }
 
+    /// STM32 port: idler position read from the MMU (register 0x1c): 0-4 = pressing the filament
+    /// of that slot onto the pulley (also when partially disengaged), 5 = fully disengaged
+    inline uint8_t IdlerSlot() const {
+        return regs8[2];
+    }
+
     inline uint16_t FailStatistics() const {
         return regs16[0];
     }
@@ -194,6 +200,9 @@ public:
 
     /// Reset the retryAttempts back to the default value
     void ResetRetryAttempts();
+
+    /// STM32 port: no more automatic retries of the current error (the user has to decide)
+    inline void ClearRetryAttempts() { retryAttempts = 0; }
 
     void ResetCommunicationTimeoutAttempts();
 
