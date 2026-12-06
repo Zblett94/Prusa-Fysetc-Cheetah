@@ -737,6 +737,37 @@ void ProtocolLogic::FormatLastResponseMsgAndClearLRB(char *dst) {
     lrb = 0; // reset the input buffer index in case of a clean message
 }
 
+// STM32 port: quiet log of the routine polling. The printer queries the MMU every 250 ms
+// (Q0, the FINDA/selector/idler/error/pulley registers, the filament sensor state): about
+// 50 lines a second on the host serial line when every message is logged, which floods
+// OctoPrint. A polling request and its response are logged only when the response differs
+// from the last response to the same request, i.e. when something changed on the MMU.
+// Commands, buttons, the connection handshake and errors are always logged.
+namespace {
+constexpr uint_fast8_t quietRqSize = modules::protocol::Protocol::MaxRequestSize() + 1;
+constexpr uint_fast8_t quietRspSize = 20;
+constexpr uint8_t quietSlots = 10;
+struct QuietEntry {
+    char rq[quietRqSize];
+    char rsp[quietRspSize];
+};
+QuietEntry quietLog[quietSlots];
+uint8_t quietNext = 0;
+char quietPendingRq[quietRqSize];
+bool quietPending = false;
+
+bool IsPollingRequest(const char *msg) { // msg = ">Q0*ea."
+    return msg[1] == 'Q' || msg[1] == 'R' || msg[1] == 'f';
+}
+
+void FlushQuietPending() {
+    if (quietPending) {
+        quietPending = false;
+        MMU2_ECHO_MSGLN(quietPendingRq);
+    }
+}
+} // namespace
+
 void ProtocolLogic::LogRequestMsg(const uint8_t *txbuff, uint8_t size) {
     constexpr uint_fast8_t rqs = modules::protocol::Protocol::MaxRequestSize() + 1;
     char tmp[rqs] = ">";
@@ -750,7 +781,12 @@ void ProtocolLogic::LogRequestMsg(const uint8_t *txbuff, uint8_t size) {
         tmp[i + 1] = b;
     }
     tmp[size + 1] = 0;
-    if (!strncmp_P(tmp, PSTR(">S0*c6."), rqs) && !strncmp(lastMsg, tmp, rqs)) {
+    FlushQuietPending(); // the previous polling request got no logged response
+    if (IsPollingRequest(tmp)) {
+        strncpy(quietPendingRq, tmp, quietRqSize); // logged with its response, if that changed
+        quietPendingRq[quietRqSize - 1] = 0;
+        quietPending = true;
+    } else if (!strncmp_P(tmp, PSTR(">S0*c6."), rqs) && !strncmp(lastMsg, tmp, rqs)) {
         // @@TODO we skip the repeated request msgs for now
         // to avoid spoiling the whole log just with ">S0" messages
         // especially when the MMU is not connected.
@@ -758,6 +794,9 @@ void ProtocolLogic::LogRequestMsg(const uint8_t *txbuff, uint8_t size) {
         // trying to find the MMU, but since it has been reliable in the past
         // we can live without it for now.
     } else {
+        if (tmp[1] == 'S') { // (re)connection: log the whole MMU state once again
+            memset(quietLog, 0, sizeof(quietLog));
+        }
         MMU2_ECHO_MSGLN(tmp);
     }
     strncpy(lastMsg, tmp, rqs);
@@ -767,14 +806,36 @@ void ProtocolLogic::LogError(const char *reason_P) {
     char lrb[lastReceivedBytes.size() * 3];
     FormatLastReceivedBytes(lrb);
 
+    FlushQuietPending(); // the request that failed
     MMU2_ERROR_MSGRPGM(reason_P);
     SERIAL_ECHOPGM(", last bytes: ");
     SERIAL_ECHOLN(lrb);
 }
 
 void ProtocolLogic::LogResponse() {
-    char lrb[lastReceivedBytes.size()];
+    char lrb[lastReceivedBytes.size() + 2]; // '<', the bytes, the terminator
     FormatLastResponseMsgAndClearLRB(lrb);
+    if (quietPending) {
+        quietPending = false;
+        QuietEntry *e = nullptr;
+        for (uint8_t i = 0; i < quietSlots; ++i) {
+            if (!strncmp(quietLog[i].rq, quietPendingRq, quietRqSize)) {
+                e = &quietLog[i];
+                break;
+            }
+        }
+        if (e && !strncmp(e->rsp, lrb, quietRspSize)) {
+            return; // same answer as last time: nothing to log
+        }
+        if (!e) { // a request not seen before: take the next slot
+            e = &quietLog[quietNext];
+            quietNext = (quietNext + 1) % quietSlots;
+            strncpy(e->rq, quietPendingRq, quietRqSize);
+        }
+        strncpy(e->rsp, lrb, quietRspSize);
+        e->rsp[quietRspSize - 1] = 0;
+        MMU2_ECHO_MSGLN(quietPendingRq);
+    }
     MMU2_ECHO_MSGLN(lrb);
 }
 
