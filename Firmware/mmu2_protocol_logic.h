@@ -72,11 +72,13 @@ enum StepStatus : uint_fast8_t {
 };
 
 // STM32 port: query the MMU every 250 ms instead of 1 s (the MK4 FW 6.5.3 uses 100 ms):
-// the printer reacts sooner to every step of a filament change. 10 drop outs in a row
-// (DropOutFilter) still allow 5 s without an answer before "MMU not responding".
-inline constexpr uint32_t linkLayerTimeout = 500; ///< default link layer communication timeout
+// the printer reacts sooner to every step of a filament change. The reply timeout stays at
+// Prusa's 2 s: with 500 ms the MMU sometimes answered too late, the printer restarted the
+// link (S0..S3 in the log) and a late reply could be lost in the middle of a filament change.
+inline constexpr uint32_t linkLayerTimeout = 2000; ///< default link layer communication timeout
 inline constexpr uint32_t dataLayerTimeout = linkLayerTimeout * 3; ///< data layer communication timeout
-inline constexpr uint32_t heartBeatPeriod = linkLayerTimeout / 2; ///< period of heart beat messages (Q0)
+inline constexpr uint32_t heartBeatPeriod = 250; ///< period of heart beat messages (Q0)
+inline constexpr uint32_t slowReplyMs = 400; ///< STM32 port: replies slower than this are logged
 
 static_assert(heartBeatPeriod < linkLayerTimeout && linkLayerTimeout < dataLayerTimeout, "Incorrect ordering of timeouts");
 
@@ -366,6 +368,7 @@ private:
     bool ActivatePlannedRequest();
 
     uint32_t lastUARTActivityMs; ///< timestamp - last ms when something occurred on the UART
+    uint32_t lastRequestMs = 0; ///< STM32 port: when the last request was sent (slow reply log)
     DropOutFilter dataTO; ///< Filter of short consecutive drop outs which are recovered instantly
 
     ResponseMsg rsp; ///< decoded response message from the MMU protocol

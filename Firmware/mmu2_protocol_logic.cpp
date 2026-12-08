@@ -171,6 +171,10 @@ StepStatus ProtocolLogic::ExpectingMessage() {
         case DecodeStatus::MessageCompleted:
             rsp = protocol.GetResponseMsg();
             LogResponse();
+            if (_millis() - lastRequestMs > slowReplyMs) { // STM32 port: how late the MMU answered
+                MMU2_ECHO_MSGRPGM(PSTR("slow reply, ms: "));
+                SERIAL_ECHOLN(_millis() - lastRequestMs);
+            }
             // @@TODO reset direction of communication
             RecordUARTActivity(); // something has happened on the UART, update the timeout record
             return MessageReady;
@@ -211,6 +215,7 @@ void ProtocolLogic::SendMsg(RequestMsg rq) {
     uart->write(txbuff, len);
     LogRequestMsg(txbuff, len);
     RecordUARTActivity();
+    lastRequestMs = _millis();
 }
 
 void ProtocolLogic::SendWriteMsg(RequestMsg rq) {
@@ -223,6 +228,7 @@ void ProtocolLogic::SendWriteMsg(RequestMsg rq) {
     uart->write(txbuff, len);
     LogRequestMsg(txbuff, len);
     RecordUARTActivity();
+    lastRequestMs = _millis();
 }
 
 void ProtocolLogic::StartSeqRestart() {
