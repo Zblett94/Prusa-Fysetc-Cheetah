@@ -144,6 +144,7 @@ static inline uint32_t adc_channel_pin(uint8_t ch) {
 // MMU2S/MMU3 on USART1 of the Raspberry Pi header (TXD = PA9, RXD = PA10)
 #define MMU_SERIAL_RX_PIN    PA10
 #define MMU_SERIAL_TX_PIN    PA9
+#define MMU_SERIAL_USART1_DMA        // USART1 driven by DMA2 streams 2 (RX) and 7 (TX): mmu2_serial.cpp
 //#define MMU_RST_PIN        the MMU is reset over its serial protocol
 
 #define EXTRUDER_0_AUTO_FAN_PIN PA13 // "FAN1": hotend fan (fan voltage jumper JP1 on 5V). PA13 = SWDIO
