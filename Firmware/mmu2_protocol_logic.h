@@ -77,7 +77,10 @@ enum StepStatus : uint_fast8_t {
 // link (S0..S3 in the log) and a late reply could be lost in the middle of a filament change.
 inline constexpr uint32_t linkLayerTimeout = 2000; ///< default link layer communication timeout
 inline constexpr uint32_t dataLayerTimeout = linkLayerTimeout * 3; ///< data layer communication timeout
-inline constexpr uint32_t heartBeatPeriod = 250; ///< period of heart beat messages (Q0)
+inline constexpr uint32_t heartBeatPeriod = 250; ///< period of heart beat messages (Q0) while a command runs
+// Between commands (printing) the MMU is polled at Prusa's stock 1 s: the link restarts
+// (S0..S3) seen while printing began with the 250 ms polling.
+inline constexpr uint32_t idleHeartBeatPeriod = 1000; ///< period of heart beat messages (Q0) when idle
 inline constexpr uint32_t slowReplyMs = 400; ///< STM32 port: replies slower than this are logged
 
 static_assert(heartBeatPeriod < linkLayerTimeout && linkLayerTimeout < dataLayerTimeout, "Incorrect ordering of timeouts");

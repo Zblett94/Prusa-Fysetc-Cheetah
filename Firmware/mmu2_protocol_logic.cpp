@@ -447,7 +447,7 @@ StepStatus ProtocolLogic::CommandStep() {
 
 StepStatus ProtocolLogic::IdleWait() {
     if (scopeState == ScopeState::Ready) { // check timeout
-        if (Elapsed(heartBeatPeriod)) {
+        if (Elapsed(idleHeartBeatPeriod)) {
             SendQuery();
             return Processing;
         }
@@ -927,18 +927,19 @@ uint8_t ProtocolLogic::CommandInProgress() const {
 
 void ProtocolLogic::DecrementRetryAttempts() {
     if (inAutoRetry && retryAttempts) {
-        SERIAL_ECHOLNPGM("DecrementRetryAttempts");
+        SERIAL_ECHOLNPGM("echo:MMU2:DecrementRetryAttempts");
         retryAttempts--;
     }
 }
 
 void ProtocolLogic::ResetRetryAttempts() {
-    SERIAL_ECHOLNPGM("ResetRetryAttempts");
+    SERIAL_ECHOLNPGM("echo:MMU2:ResetRetryAttempts");
     retryAttempts = MAX_RETRIES;
 }
 
 void ProtocolLogic::ResetCommunicationTimeoutAttempts() {
-    SERIAL_ECHOLNPGM("RSTCommTimeout");
+    // "echo:" prefix: OctoPrint reads any line that starts with "rs" as a resend request
+    SERIAL_ECHOLNPGM("echo:MMU2:RSTCommTimeout");
     dataTO.Reset();
 }
 

@@ -268,7 +268,7 @@ bool MMU2::RetryIfPossible(ErrorCode ec) {
         // check, that Retry is actually allowed on that operation
         if (ButtonAvailable(ec) != Buttons::NoButton) {
             logic.SetInAutoRetry(true);
-            SERIAL_ECHOLNPGM("RetryButtonPressed");
+            SERIAL_ECHOLNPGM("echo:MMU2:RetryButtonPressed");
             // We don't decrement until the button is acknowledged by the MMU.
             //--retryAttempts; // "used" one retry attempt
             return true;
@@ -838,7 +838,7 @@ void MMU2::CheckUserInput() {
     case Buttons::Left:
     case Buttons::Middle:
     case Buttons::Right:
-        SERIAL_ECHOPGM("CheckUserInput-btnLMR ");
+        SERIAL_ECHOPGM("echo:MMU2:CheckUserInput-btnLMR ");
         SERIAL_ECHOLN((int)buttons_to_uint8t(btn));
         ResumeHotendTemp(); // Recover the hotend temp before we attempt to do anything else...
 
