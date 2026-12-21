@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <vector>
 
 using namespace motion;
@@ -256,6 +257,136 @@ static void run(const char *name, const std::vector<Move> &moves, bool shaping, 
     CHECK(e_count == e_since_reset, "%s: E count %ld, expected %ld", name, e_count, e_since_reset);
 }
 
+// --- phase correction ---
+static PhaseNode g_nodes[PHASE_NODES];
+static double phase_c(double n_half, double v_mm_s, int offset, int sense) {
+    // exact correction (steps) at a half step position, same speed rules as documented
+    const bool neg = v_mm_s < 0;
+    const double v = fabs(v_mm_s);
+    int cnt = 0;
+    while (cnt < PHASE_NODES && g_nodes[cnt].speed) ++cnt;
+    double gain = v <= PHASE_FADE_IN_0 ? 0 : v >= PHASE_FADE_IN_1 ? 1 : (v - PHASE_FADE_IN_0) / (PHASE_FADE_IN_1 - PHASE_FADE_IN_0);
+    const double vl = g_nodes[cnt - 1].speed;
+    if (v > vl) gain *= v >= 1.5 * vl ? 0 : (1.5 * vl - v) / (.5 * vl);
+    int i = 0;
+    while (i < cnt - 1 && v >= g_nodes[i + 1].speed) ++i;
+    const int j = i < cnt - 1 ? i + 1 : i;
+    double w = j > i && v > g_nodes[i].speed ? (v - g_nodes[i].speed) / double(g_nodes[j].speed - g_nodes[i].speed) : 0;
+    auto at = [&](const PhaseNode &n) {
+        double x = 0, th = sense * (n_half + offset) * 2 * M_PI / 64;
+        for (int h = 0; h < 3; ++h)
+            x += n.c[neg][h].amp * 0.05 / 5.625 * sin((1 << h) * th + n.c[neg][h].phase * 2 * M_PI / 256);
+        return x;
+    };
+    return gain * ((1 - w) * at(g_nodes[i]) + w * at(g_nodes[j]));
+}
+
+struct PhaseRun { std::vector<uint32_t> ev; long count[AXES]; double max_b, sum_b; long n_b; int reversals; uint32_t min_gap; };
+static PhaseRun run_phase(const std::vector<Move> &moves, bool on, int sense, int angle) {
+    init();
+    input_shaper::Pulses pulses[3];
+    for (int a = 0; a < 3; ++a) {
+        input_shaper::make_pulses(pulses[a], input_shaper::axis_defaults[a], TICK_HZ);
+        set_shaper(uint8_t(a), pulses[a]);
+    }
+    set_pressure_advance(0.04f, 0.04f);
+    const int32_t zero[AXES] = {};
+    reset(zero, 0);
+    for (int a = 0; a < 2; ++a) {
+        CHECK(set_phase_profile(uint8_t(a), g_nodes, 100.f, int8_t(sense)), "profile refused");
+        set_phase_reference(uint8_t(a), 1000, uint8_t(angle), int8_t(sense));
+        enable_phase_correction(uint8_t(a), on);
+    }
+    // sense * (n + offset) = angle + sense * (n - 1000)
+    const int offset = sense * angle - 1000;
+    std::vector<BlockIn> blocks;
+    Reference ref;
+    build(moves, blocks, ref, double(SAMPLE_TICKS + lead_ticks()) / TICK_HZ);
+    PhaseRun r = {};
+    r.min_gap = ~0u;
+    size_t next = 0;
+    long long ticks = 0, last[AXES] = {};
+    int last_dir[AXES] = {};
+    for (;;) {
+        while (wants_block() && next < blocks.size()) add_block(blocks[next++]);
+        if (!produce_sample() && next >= blocks.size() && events_queued() == 0) break;
+        uint32_t e;
+        while (event_pop(e)) {
+            r.ev.push_back(e);
+            ticks += ev_delta(e);
+            if (ev_type(e) != EV_STEP) continue;
+            for (int a = 0; a < AXES; ++a) {
+                if (!(ev_mask(e) & (1 << a))) continue;
+                const int d = (ev_dirs(e) & (1 << a)) ? -1 : 1;
+                const double boundary = r.count[a] + .5 * d;
+                r.count[a] += d;
+                if (a > 1) continue;
+                if (d == last_dir[a]) { if (ticks - last[a] < r.min_gap) r.min_gap = uint32_t(ticks - last[a]); }
+                else if (last_dir[a]) ++r.reversals;
+                last[a] = ticks; last_dir[a] = d;
+                const double ts = SAMPLE_TICKS / double(TICK_HZ), t = double(ticks) / TICK_HZ, k = floor(t / ts) * ts;
+                const double p0 = ref_pos(ref, a, k, pulses, 0, 0), p1 = ref_pos(ref, a, k + ts, pulses, 0, 0);
+                const double v = (p1 - p0) / 100 / ts;
+                if (fabs(v) < 12) continue; // (faded or the shift changes within a sample)
+                const double p = p0 + (p1 - p0) * (t - k) / ts;
+                const double err = fabs(p + (on ? phase_c(boundary, v, offset, sense) : 0) - boundary);
+                if (err > r.max_b) r.max_b = err;
+                r.sum_b += err; ++r.n_b;
+            }
+        }
+    }
+    for (int a = 0; a < AXES; ++a) {
+        long expect = 0;
+        for (const BlockIn &b : blocks) expect += b.steps[a];
+        CHECK(r.count[a] == expect, "phase correction: axis %d ends at %ld, expected %ld", a, r.count[a], expect);
+    }
+    CHECK(stats.gaps == 0, "phase correction: gaps");
+    g_samples.clear(); g_pa_in.clear();
+    for (int a = 0; a < 2; ++a) enable_phase_correction(uint8_t(a), false);
+    return r;
+}
+
+static void test_phase(const std::vector<Move> &square, const std::vector<Move> &circle) {
+    const uint8_t speeds[] = { 20, 45, 70, 100, 150 };
+    for (int i = 0; i < 5; ++i) {
+        g_nodes[i].speed = speeds[i];
+        for (int d = 0; d < 2; ++d)
+            for (int h = 0; h < 3; ++h) {
+                g_nodes[i].c[d][h].amp = uint8_t((110 - 10 * i) >> h);
+                g_nodes[i].c[d][h].phase = uint8_t(37 * i + 91 * d + 53 * h);
+            }
+    }
+    const std::vector<Move> *paths[] = { &square, &circle };
+    std::vector<Move> there_back = { { { 60, 0, 0, 0 }, 120, 0, 0, 1250 }, { { -60, -30, 0, 0 }, 60, 0, 0, 1250 }, { { 0, 30, 0, 0 }, 200, 0, 0, 1250 },
+                                     { { 0.05, 0.02, 0, 0 }, 100, 0, 0, 1250 }, { { 3, 0, 0, 0 }, 1.5, 0, 0, 1250 } };
+    for (int sense = -1; sense <= 1; sense += 2)
+        for (int k = 0; k < 3; ++k) {
+            const std::vector<Move> &m = k < 2 ? *paths[k] : there_back;
+            const PhaseRun off = run_phase(m, false, sense, 13), on = run_phase(m, true, sense, 13);
+            printf("phase correction %d, sense %+d: step position error mean %.3f max %.3f (off %.3f %.3f), reversals %d (off %d), min gap %u ticks\n",
+                k, sense, on.sum_b / on.n_b, on.max_b, off.sum_b / off.n_b, off.max_b, on.reversals, off.reversals, on.min_gap);
+            CHECK(on.sum_b / on.n_b < 0.06 && on.max_b < 0.35, "phase correction not exact");
+            CHECK(on.reversals <= off.reversals + 2, "additional reversals");
+            CHECK(on.min_gap >= 10, "steps too close");
+        }
+    // a node list without amplitude gives the same steps as no correction
+    PhaseNode saved[PHASE_NODES];
+    memcpy(saved, g_nodes, sizeof(saved));
+    for (auto &n : g_nodes) memset(n.c, 0, sizeof(n.c));
+    const PhaseRun z = run_phase(square, true, 1, 5), off = run_phase(square, false, 1, 5);
+    CHECK(z.n_b == off.n_b && z.max_b < 0.1, "zero correction differs: %.3f", z.max_b);
+    memcpy(g_nodes, saved, sizeof(saved));
+    // limits
+    g_nodes[2].speed = 40;
+    CHECK(!set_phase_profile(0, g_nodes, 100.f, 1), "descending speeds accepted");
+    g_nodes[2].speed = 70;
+    g_nodes[1].c[1][2].amp = 220;
+    CHECK(!set_phase_profile(0, g_nodes, 100.f, 1), "too large correction accepted");
+    enable_phase_correction(0, true);
+    CHECK(!phase_correction_enabled(0), "refused profile active");
+    enable_phase_correction(0, false);
+}
+
 int main() {
     // shaper sanity: MK3.5 defaults
     input_shaper::Pulses px, py;
@@ -306,6 +437,8 @@ int main() {
     run("circle, E resets, underrun", circle, true, 0.04, 12, 7);
     run("Z 10mm 12mm/s", { { { 0, 0, 10, 0 }, 12, 0, 0, 400 } }, true, 0);
     run("retract E only", { { { 0, 0, 0, -0.8 }, 35, 0, 0, 1250 }, { { 0, 0, 0, 0.8 }, 35, 0, 0, 1250 } }, true, 0.04);
+
+    test_phase(square, circle);
 
     if (failures) {
         printf("%d FAILURES\n", failures);

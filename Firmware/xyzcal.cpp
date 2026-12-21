@@ -1,5 +1,6 @@
 //xyzcal.cpp - xyz calibration with image processing
 
+#include "motion/motion_phase.h"
 #include "Configuration_var.h"
 #ifdef NEW_XYZCAL
 
@@ -146,6 +147,8 @@ void xyzcal_measure_enter(void)
 
 	// disable incompatible interrupts
 	DISABLE_STEPPER_DRIVER_INTERRUPT();
+	motion_phase_invalidate(X_AXIS);
+	motion_phase_invalidate(Y_AXIS);
 #ifdef WATCHDOG
 	wdt_disable();
 #endif //WATCHDOG

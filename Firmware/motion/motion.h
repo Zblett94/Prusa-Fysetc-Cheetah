@@ -46,6 +46,8 @@ void motion_report_pressure_advance();
 void motion_config_changed();
 //! Wait until the motors stopped and the engine is idle
 void motion_wait_idle();
+//! Motor position (steps) in engine coordinates: counts every step, never set
+int32_t motion_engine_position(uint8_t axis);
 //! Steps generated later than they should have been (the queue ran empty)
 uint32_t motion_underruns();
 //! CPU load (1/1000) of the producer and the step interrupt since the last call

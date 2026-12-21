@@ -692,7 +692,10 @@ static Sheets * const EEPROM_Sheets_base = (Sheets*)(EEPROM_SHEETS_BASE);
 // STM32 port: Settings > MMU settings (mmu2_settings.cpp): magic + 5 x uint16 (tenths)
 #define EEPROM_MMU_SETTINGS_SIZE 11
 #define EEPROM_MMU_SETTINGS (EEPROM_E_CURRENT-EEPROM_MMU_SETTINGS_SIZE)
-#define EEPROM_LAST_ITEM EEPROM_MMU_SETTINGS
+// STM32 port: phase correction profile of X and Y (motion/motion_phase.cpp)
+#define EEPROM_PHASE_CORRECTION_SIZE 170
+#define EEPROM_PHASE_CORRECTION (EEPROM_MMU_SETTINGS-EEPROM_PHASE_CORRECTION_SIZE)
+#define EEPROM_LAST_ITEM EEPROM_PHASE_CORRECTION
 // !!!!!
 // !!!!! this is end of EEPROM section ... all updates MUST BE inserted before this mark !!!!!
 // !!!!!

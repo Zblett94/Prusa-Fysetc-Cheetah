@@ -27,7 +27,7 @@ shaper and pressure advance of the MK3.5.
 
 | Board | MCU | Build | Display | Notes |
 |---|---|---|---|---|
-| **FYSETC Cheetah V3.0** (tested) | STM32F446RC (256 KiB) | `pio run -e MK3S_CHEETAH_V3` | original MK3S LCD on EXP1/EXP2, no custom cable | English only; MMU on the Pi header (under development); no power panic, no fan check. [Wiring and flashing](docs/WIRING_CHEETAH.md); optional [input shaper measurement](docs/SHAKER.md) and [motor chopper tuning](docs/CHOPPER.md) with an external accelerometer |
+| **FYSETC Cheetah V3.0** (tested) | STM32F446RC (256 KiB) | `pio run -e MK3S_CHEETAH_V3` | original MK3S LCD on EXP1/EXP2, no custom cable | English only; MMU on the Pi header (under development); no power panic, no fan check. [Wiring and flashing](docs/WIRING_CHEETAH.md); optional [input shaper measurement](docs/SHAKER.md) and [motor chopper tuning](docs/CHOPPER.md) and [phase correction](docs/PHASE.md) (new, not yet tried on a printer) with an external accelerometer |
 | BigTreeTech SKR Mini E3 V3.0 (untested) | STM32G0B1 (512 KiB) | `pio run -e MK3S_SKR_MINI_E3_V3` | color TFT (default), Ender-3 LCD or MK3S LCD | all features, 14 languages. [Wiring](docs/WIRING.md) |
 
 The printer logic is Prusa's own code, not a reimplementation: the same G-code

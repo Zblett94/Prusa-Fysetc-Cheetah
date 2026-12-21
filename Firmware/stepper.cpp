@@ -21,6 +21,7 @@
 /* The timer calculations of this module informed by the 'RepRap cartesian firmware' by Zack Smith
    and Philipp Tiefenbacher. */
 
+#include "motion/motion_phase.h"
 #include "Marlin.h"
 #include "stepper.h"
 #include "planner.h"
@@ -1384,6 +1385,11 @@ void motion_wait_idle()
         delay_keep_alive(0);
 }
 
+int32_t motion_engine_position(uint8_t axis)
+{
+    return motion_eng_pos[axis];
+}
+
 uint32_t motion_underruns()
 {
     return motion_underrun_count;
@@ -1420,6 +1426,7 @@ static void motion_engine_init()
     motion_config_init();
     motion::init();
     motion_apply_config();
+    motion_phase_init();
     CRITICAL_SECTION_START;
     motion_reset_engine();
     CRITICAL_SECTION_END;

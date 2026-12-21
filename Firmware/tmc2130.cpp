@@ -1,5 +1,7 @@
 //! @file
 
+#include "motion/motion.h"
+#include "motion/motion_phase.h"
 #include "Marlin.h"
 
 #ifdef TMC2130
@@ -111,6 +113,8 @@ static void tmc2209_set_offline()
 {
 	if (tmc2209_online) SERIAL_ECHOLNPGM("TMC2209 drivers do not answer");
 	tmc2209_online = false;
+	motion_phase_invalidate(X_AXIS);
+	motion_phase_invalidate(Y_AXIS);
 	for (uint8_t a = 0; a < NUM_AXIS; a++) tmc2209_ifcnt[a] = -1;
 	lcd_setalertstatuspgm(PSTR("TMC drivers offline"));
 }
@@ -958,6 +962,8 @@ void tmc2130_check_overtemp()
 				// the driver lost its registers (supply dip): configure all of them again
 				printf_P(PSTR("TMC2209 driver %d was reset: configuring\n"), i);
 				tmc2130_init(tmc2209_init_params);
+				motion_phase_invalidate(X_AXIS);
+				motion_phase_invalidate(Y_AXIS);
 			} else tmc2209_ifcnt[i] = cnt & 0xFF;
 			return;
 		}
@@ -1092,6 +1098,7 @@ void tmc2130_setup_chopper(uint8_t axis, uint8_t mres, const MotorCurrents *curr
 		curr = &currents[axis];
 	}
 	SetCurrents(axis, *curr);
+	motion_phase_update();
 }
 
 void tmc2130_print_currents()
@@ -1132,7 +1139,13 @@ uint16_t tmc2130_rd_TSTEP(uint8_t axis)
 uint16_t tmc2130_rd_MSCNT(uint8_t axis)
 {
 	uint32_t val32 = 0;
+#if defined(EMULATION) && defined(MOTION_PHASE_CORRECTION)
+	// no driver model in the emulator: the counter of a driver at 16 microsteps, Y backwards
+	const int32_t pos = motion_engine_position(axis);
+	val32 = 8 + 16 * (axis == Y_AXIS ? 5 - pos : 5 + pos);
+#else
 	tmc2130_rd(axis, TMC2130_REG_MSCNT, &val32);
+#endif
 	return val32 & 0x3ff;
 }
 
@@ -1319,6 +1332,7 @@ uint16_t tmc2130_get_res(uint8_t axis)
 
 void tmc2130_set_res(uint8_t axis, uint16_t res)
 {
+	motion_phase_invalidate(axis);
 	tmc2130_mres[axis] = tmc2130_usteps2mres(res);
 //	uint32_t u = _micros();
 	tmc2130_setup_chopper(axis, tmc2130_mres[axis]);
@@ -1392,6 +1406,7 @@ void tmc2130_set_dir(uint8_t axis, uint8_t dir)
 
 void tmc2130_do_step(uint8_t axis)
 {
+	motion_phase_invalidate(axis);
 	switch (axis)
 	{
 	case X_AXIS: _DO_STEP_X; break;

@@ -308,11 +308,78 @@ struct AxisSteps {
     uint32_t t_q8, dt_q8;
     uint16_t n;
     bool neg;
+#ifdef MOTION_PHASE_CORRECTION
+    bool shifted;            // phase correction: the steps are not evenly spaced
+    int16_t w0, w1;          // weights (Q8) of the tables c0, c1
+    const int8_t *c0, *c1;
+    int32_t pos;             // position before the next step
+    int64_t p0;
+#endif
 };
+
+#ifdef MOTION_PHASE_CORRECTION
+struct PhaseAxis {
+    volatile bool on;
+    uint8_t nodes;
+    uint8_t offset;                                // table index = position + offset
+    uint16_t fade0, fade1;                         // speeds in steps (Q8) per sample
+    uint16_t speed[PHASE_NODES];
+    int8_t shift[PHASE_NODES][2][PHASE_PERIOD];    // 1/64 step, at the boundary to the next step
+};
+PhaseAxis phase[PHASE_AXES];
+constexpr uint32_t PHASE_MIN_GAP_Q8 = 16u << 8;    // 8 us between two late steps
+
+//! Tables and weights for the speed of this sample. False: no correction.
+bool phase_select(const PhaseAxis &ph, int64_t dp, AxisSteps &out) {
+    const bool neg = dp < 0;
+    const uint64_t av = uint64_t(neg ? -dp : dp);
+    if (!ph.on || !ph.nodes || av <= ph.fade0) return false;
+    const uint8_t last = uint8_t(ph.nodes - 1);
+    const uint32_t end = ph.speed[last] + ph.speed[last] / 2u; // not measured above: fade out
+    if (av >= end) return false;
+    const uint32_t v = uint32_t(av);
+    uint8_t i = 0;
+    while (i < last && v >= ph.speed[i + 1]) ++i;
+    uint32_t gain = 256, w1 = 0;
+    if (v < ph.fade1) gain = ((v - ph.fade0) << 8) / uint32_t(ph.fade1 - ph.fade0);
+    if (i < last) {
+        if (v > ph.speed[i]) w1 = ((v - ph.speed[i]) << 8) / uint32_t(ph.speed[i + 1] - ph.speed[i]);
+    } else if (v > ph.speed[last]) {
+        gain = (gain * (end - v)) / (end - ph.speed[last]);
+    }
+    out.c0 = ph.shift[i][neg];
+    out.c1 = ph.shift[i < last ? i + 1 : i][neg];
+    out.w1 = int16_t((gain * w1) >> 8);
+    out.w0 = int16_t(gain - uint32_t(out.w1));
+    return true;
+}
+
+//! Position (steps, Q8) where the motor changes between the steps n and n + 1
+inline int64_t phase_boundary(const PhaseAxis &ph, const AxisSteps &s, int32_t n) {
+    const uint8_t i = uint8_t(n + ph.offset) & (PHASE_PERIOD - 1);
+    return (int64_t(n) << 8) + 128 - ((s.c0[i] * s.w0 + s.c1[i] * s.w1) >> 6);
+}
+
+//! Time of the next step
+uint32_t phase_step_time(const PhaseAxis &ph, const AxisSteps &s, uint32_t earliest) {
+    const int64_t b = phase_boundary(ph, s, s.neg ? s.pos - 1 : s.pos);
+    const int64_t f = s.neg ? s.p0 - b : b - s.p0;
+    const uint64_t t = f > 0 ? (uint64_t(f) * s.dt_q8) >> 8 : 0;
+    const uint32_t r = t < SAMPLE_Q8 ? uint32_t(t) : SAMPLE_Q8 - 1;
+    return r < earliest ? earliest : r;
+}
+#endif
 
 void plan_axis_steps(uint8_t axis, int64_t p0, int64_t p1, AxisSteps &out) {
     out.n = 0;
-    const int32_t target = int32_t((p1 + 128) >> 8);
+    int32_t target = int32_t((p1 + 128) >> 8);
+#ifdef MOTION_PHASE_CORRECTION
+    out.shifted = axis < PHASE_AXES && phase_select(phase[axis], p1 - p0, out);
+    if (out.shifted) {
+        while (p1 >= phase_boundary(phase[axis], out, target)) ++target;
+        while (p1 < phase_boundary(phase[axis], out, target - 1)) --target;
+    }
+#endif
     const int32_t diff = target - cnt[axis];
     if (!diff) return;
     out.neg = diff < 0;
@@ -321,13 +388,26 @@ void plan_axis_steps(uint8_t axis, int64_t p0, int64_t p1, AxisSteps &out) {
     if (dp != 0 && ((dp < 0) == out.neg)) {
         const uint32_t adp = uint32_t(dp < 0 ? -dp : dp);
         out.dt_q8 = (SAMPLE_Q8 << 8) / adp; // fits: 2000 * 2^16
+#ifdef MOTION_PHASE_CORRECTION
+        if (out.shifted) {
+            out.pos = cnt[axis];
+            out.p0 = p0;
+            out.t_q8 = phase_step_time(phase[axis], out, 0);
+        } else
+#endif
+        {
         const int64_t boundary = (int64_t(cnt[axis]) << 8) + (out.neg ? -128 : 128);
         int64_t f = out.neg ? p0 - boundary : boundary - p0;
         if (f < 0) f = 0;
         const uint64_t t = (uint64_t(f) * out.dt_q8) >> 8;
         out.t_q8 = t < SAMPLE_Q8 ? uint32_t(t) : SAMPLE_Q8 - 1;
+        }
     } else {
-        // steps owed against the sampled motion (only after numeric noise): spread them
+        // steps owed against the sampled motion (numeric noise, or the phase correction
+        // changed faster than the position): spread them
+#ifdef MOTION_PHASE_CORRECTION
+        out.shifted = false;
+#endif
         out.t_q8 = 0;
         out.dt_q8 = SAMPLE_Q8 / (out.n + 1u);
     }
@@ -424,6 +504,56 @@ void set_pressure_advance(float k, float smooth_time) {
 }
 
 float pressure_advance() { return pa_k; }
+
+#ifdef MOTION_PHASE_CORRECTION
+bool phase_node_ok(const PhaseNode &n) {
+    for (uint8_t d = 0; d < 2; ++d) {
+        uint16_t sum = 0, slope = 0;
+        for (uint8_t h = 0; h < PHASE_HARMONICS; ++h) {
+            sum += n.c[d][h].amp;
+            slope += uint16_t(n.c[d][h].amp << h);
+        }
+        // 11 degrees = 1.96 steps; 43 degrees = 0.75 rad
+        if (sum > uint16_t(11.f / PHASE_AMP_UNIT + .5f) || slope > uint16_t(43.f / PHASE_AMP_UNIT + .5f)) return false;
+    }
+    return true;
+}
+
+bool set_phase_profile(uint8_t axis, const PhaseNode nodes[PHASE_NODES], float steps_per_mm, int8_t sense) {
+    PhaseAxis &ph = phase[axis];
+    ph.nodes = 0;
+    const float per_sample = steps_per_mm * (256.f * SAMPLE_TICKS / TICK_HZ);
+    ph.fade0 = uint16_t(PHASE_FADE_IN_0 * per_sample);
+    ph.fade1 = uint16_t(PHASE_FADE_IN_1 * per_sample);
+    constexpr float RAD = float(M_PI) / 180.f;
+    uint8_t n = 0;
+    for (; n < PHASE_NODES && nodes[n].speed; ++n) {
+        if ((n && nodes[n].speed <= nodes[n - 1].speed) || !phase_node_ok(nodes[n])) return false;
+        ph.speed[n] = uint16_t(nodes[n].speed * per_sample);
+        for (uint8_t d = 0; d < 2; ++d)
+            for (uint8_t j = 0; j < PHASE_PERIOD; ++j) {
+                // the step from j to j + 1 is shifted by the correction half way between them
+                const float theta = sense * (j + .5f) * (360.f / PHASE_PERIOD);
+                float x = 0.f;
+                for (uint8_t h = 0; h < PHASE_HARMONICS; ++h) {
+                    const PhaseCoef &c = nodes[n].c[d][h];
+                    if (c.amp) x += c.amp * PHASE_AMP_UNIT * sinf(((1 << h) * theta + c.phase * PHASE_ANGLE_UNIT) * RAD);
+                }
+                ph.shift[n][d][j] = int8_t(lrintf(x * (PHASE_PERIOD / 360.f * 64.f)));
+            }
+    }
+    ph.nodes = n;
+    return true;
+}
+
+void set_phase_reference(uint8_t axis, int32_t pos, uint8_t angle, int8_t sense) {
+    // angle(p) = angle + sense * (p - pos) = sense * (p + offset)
+    phase[axis].offset = uint8_t(sense * angle - pos) & (PHASE_PERIOD - 1);
+}
+
+void enable_phase_correction(uint8_t axis, bool on) { phase[axis].on = on; }
+bool phase_correction_enabled(uint8_t axis) { return phase[axis].on && phase[axis].nodes; }
+#endif
 
 bool wants_block() {
     // room for the (up to 4) segments and the marker of one more block
@@ -560,6 +690,12 @@ bool produce_sample() {
             mask |= uint8_t(1u << a);
             if (st[a].neg) dirs |= uint8_t(1u << a);
             if (--st[a].n) {
+#ifdef MOTION_PHASE_CORRECTION
+                if (st[a].shifted) {
+                    st[a].pos += st[a].neg ? -1 : 1;
+                    st[a].t_q8 = phase_step_time(phase[a], st[a], st[a].t_q8 + PHASE_MIN_GAP_Q8);
+                } else
+#endif
                 st[a].t_q8 += st[a].dt_q8;
                 const uint32_t tk = st[a].t_q8 >> 8;
                 tick[a] = uint16_t(tk < SAMPLE_TICKS ? tk : SAMPLE_TICKS - 1);

@@ -131,6 +131,11 @@ G-codes: `M593` (input shaper, as on the MK3.5), `M74` (weight on the bed), `M57
 advance, both are filament mm per mm/s). Settings: `motion/motion.cpp`, EEPROM area
 `EEPROM_INPUT_SHAPER`.
 
+Phase correction (Cheetah only, `MOTION_PHASE_CORRECTION`; [PHASE.md](PHASE.md)): a step happens
+when the position crosses its half step boundary minus the correction of that step (tables of 64
+steps per speed point and direction). `motion/motion_phase.cpp` decides when it may run and gets the
+angle reference from MSCNT in `homeaxis()`.
+
 ## Emulator tests
 
 `pio run -e renode_test` builds a test variant (`-DEMULATION`) for the

@@ -77,6 +77,38 @@ void set_shaper(uint8_t axis, const input_shaper::Pulses &pulses);
 void set_pressure_advance(float k, float smooth_time);
 float pressure_advance();
 
+#ifdef MOTION_PHASE_CORRECTION
+// --- phase correction (X, Y) ---
+// The ripple of a stepper motor repeats with its electrical period (4 full steps = 64 steps at
+// 1/16). The steps are shifted in time so that the commanded position gets the inverse ripple:
+//   motor position = p + sum over h = 1, 2, 4 of A[h] * sin(h * theta + P[h])
+// (idea: Prusa phase stepping, github.com/tetsu97/klipper-phase-correction). Every step
+// happens when p crosses its half step position minus the correction of that step. Nothing is
+// added to the number of steps: at rest the correction is zero and the position exact.
+constexpr uint8_t PHASE_AXES = 2;          //!< X Y
+constexpr uint8_t PHASE_NODES = 6;         //!< speeds with their own coefficients
+constexpr uint8_t PHASE_HARMONICS = 3;     //!< 1, 2, 4 (index i: harmonic 1 << i)
+constexpr uint8_t PHASE_PERIOD = 64;       //!< steps per electrical period
+constexpr float PHASE_AMP_UNIT = 0.05f;    //!< electrical degrees
+constexpr float PHASE_ANGLE_UNIT = 360.f / 256;
+constexpr uint8_t PHASE_FADE_IN_0 = 2, PHASE_FADE_IN_1 = 10; //!< mm/s: off below, full above
+struct PhaseCoef { uint8_t amp, phase; };  //!< PHASE_AMP_UNIT, PHASE_ANGLE_UNIT
+struct PhaseNode {
+    uint8_t speed;                         //!< mm/s of the axis, ascending; 0 = end of the list
+    PhaseCoef c[2][PHASE_HARMONICS];       //!< [negative direction][harmonic]
+};
+//! Coefficients within the limits: shift < 2 steps, steps never closer than 1/4 of their distance
+bool phase_node_ok(const PhaseNode &n);
+//! Set the coefficients of an axis. sense: electrical angle per positive step, +1 or -1.
+//! False (and no correction): coefficients out of limits or speeds not ascending.
+bool set_phase_profile(uint8_t axis, const PhaseNode nodes[PHASE_NODES], float steps_per_mm, int8_t sense);
+//! Electrical angle at engine position pos: table (0..63, in steps; MSCNT / 16)
+void set_phase_reference(uint8_t axis, int32_t pos, uint8_t angle, int8_t sense);
+//! May be called while moving (the shift is then removed within one sample)
+void enable_phase_correction(uint8_t axis, bool on);
+bool phase_correction_enabled(uint8_t axis);
+#endif
+
 // --- producer ---
 //! The trajectory ends too early, a further block should be added now.
 bool wants_block();

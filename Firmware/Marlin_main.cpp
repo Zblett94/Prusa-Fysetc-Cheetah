@@ -43,6 +43,7 @@
  *
  */
 
+#include "motion/motion_phase.h"
 #include "Configuration.h"
 #include "Marlin.h"
 #include "config.h"
@@ -2321,6 +2322,7 @@ void homeaxis(uint8_t axis, uint8_t cnt)
 #endif //TMC2130
 
 
+        motion_phase_invalidate(axis);
         // Move away a bit, so that the print head does not touch the end position,
         // and the following movement to endstop has a chance to achieve the required velocity
         // for the stall guard to work.
@@ -2393,6 +2395,7 @@ void homeaxis(uint8_t axis, uint8_t cnt)
         axis_known_position[axis] = true;
         // Move from minimum
 #ifdef TMC2130
+        motion_phase_home_ref(axis, false);
         float dist = - axis_home_dir * 0.01f * tmc2130_home_fsteps[axis];
 #else //TMC2130
         float dist = - axis_home_dir * 0.01f * 64;
@@ -2403,6 +2406,7 @@ void homeaxis(uint8_t axis, uint8_t cnt)
         destination[axis] = current_position[axis];
         plan_buffer_line_destinationXYZE(0.5f*feedrate_mm_s);
         st_synchronize();
+        motion_phase_home_ref(axis, true);
 
    		feedrate = 0.0;
     }
@@ -7776,6 +7780,18 @@ void process_commands()
     case 74:
         gcode_M74();
         break;
+#ifdef MOTION_PHASE_CORRECTION
+    /*!
+    ### M970, M971 - Phase correction of the X and Y motors (STM32 port)
+    See gcode_M970(), gcode_M971() and docs/PHASE.md.
+    */
+    case 970:
+        gcode_M970();
+        break;
+    case 971:
+        gcode_M971();
+        break;
+#endif
     /*!
     ### M975 - Shake an axis (STM32 port)
     `M975 X|Y [S<start Hz>] [E<end Hz>] [I<step Hz>]`: frequency sweep for an external

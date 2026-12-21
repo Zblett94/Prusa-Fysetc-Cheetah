@@ -39,6 +39,9 @@ jobs:
       - name: Chopper tuner test (tools/chopper)
         run: pip install numpy pyserial && python3 tools/chopper/test_chopper_tune.py
 
+      - name: Phase correction tuner test (tools/phase)
+        run: python3 tools/phase/test_phase_tune.py
+
       - name: Install PlatformIO
         run: pip install platformio
 
