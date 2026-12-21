@@ -36,6 +36,9 @@ jobs:
       - name: Shaker log analysis test (tools/shaker)
         run: python3 tools/shaker/test_shaker_analyze.py
 
+      - name: Chopper tuner test (tools/chopper)
+        run: pip install numpy pyserial && python3 tools/chopper/test_chopper_tune.py
+
       - name: Install PlatformIO
         run: pip install platformio
 
