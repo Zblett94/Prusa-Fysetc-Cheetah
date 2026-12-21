@@ -136,6 +136,39 @@ mode['home'] = 'no'
 try: rig.check(); check('not homed refused', False)
 except ct.PrinterError as e: check('not homed refused: %s' % e, 'home first' in str(e))
 
+# S2DW: a simulated board streaming in real time as s2dw_usb/main.c does. The end of a move
+# must be found at the right sample (the evaluation keeps 80 ms away from it), run after run.
+m2, s2 = pty.openpty()
+tty.setraw(s2); tty.setraw(m2)
+level = {'v': 0}
+def board():
+    import select
+    on, n, t0 = False, 0, 0.0
+    while True:
+        if select.select([m2], [], [], 0.003)[0]:
+            for ch in os.read(m2, 64).decode():
+                if ch == 'i': os.write(m2, b'S2DW LIS2DW12 id=0x44 (ok) spi=hw\n')
+                if ch == 's': on, n, t0 = True, 0, time.monotonic(); os.write(m2, b'STARTED\n')
+                if ch == 'x': on = False; os.write(m2, b'STOPPED %d samples 0 overflows\n' % n)
+        now = time.monotonic()
+        k = int((now - t0) * 1600) - n
+        if on and k >= 8:
+            n += k
+            os.write(m2, b'%d 5 2000\n' % level['v'] * k + b'T %d %d\n' % (now * 1e6, n))
+threading.Thread(target=board, daemon=True).start()
+s2dw = ct.S2dw(os.ttyname(s2))
+errs = []
+for i in range(4):
+    level['v'] = 1000
+    s2dw.start(); time.sleep(0.5)
+    level['v'], t_end = 0, time.monotonic()
+    time.sleep(0.02)
+    a, dur, t_last, lost = s2dw.stop()
+    fs = len(a) / dur
+    edge = np.flatnonzero(a[:, 0] > 0)[-1]
+    errs.append((edge - (len(a) - (t_last - t_end) * fs)) / fs * 1000)
+check('S2DW: %.0f samples/s, end of the move found within %.0f ms' % (fs, max(map(abs, errs))), abs(fs - 1600) < 40 and max(map(abs, errs)) < 40)
+
 # the whole program: an error in the middle must leave the current setting active
 mode.update(home='ok', fail_at='G1 X220'); got.clear()
 p.close()
@@ -143,7 +176,7 @@ ct.Adxl = lambda rate, spi: FakeSensor()
 FakeSensor.stop = lambda s: (np.random.default_rng(0).normal(0, 50, (8000, 3)), 5.0, time.monotonic(), 0)
 real_sleep = time.sleep
 ct.time.sleep = lambda s: real_sleep(min(s, 0.3))
-sys.argv = ['chopper_tune.py', 'X', '--port', port, '--yes', '--current', 'quiet']
+sys.argv = ['chopper_tune.py', 'X', '--port', port, '--sensor', 'adxl', '--yes', '--current', 'quiet']
 code = ct.main()
 check('error in a move: exit 1, last command restores: %s' % got[-1], code == 1 and got[-1] == 'TMC_SET_CHOP_X 3 3 1 2')
 

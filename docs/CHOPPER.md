@@ -1,6 +1,6 @@
 # Tuning the X / Y motor chopper with an accelerometer
 
-`tools/chopper/chopper_tune.py` runs on the Raspberry Pi. It moves X or Y at constant speeds,
+`tools/chopper/chopper_tune.py` runs on a Raspberry Pi or a laptop. It moves X or Y at constant speeds,
 measures the vibration with an accelerometer and compares chopper (spreadCycle) settings with
 the current one. The printer needs **no new firmware**.
 
@@ -23,9 +23,20 @@ python3 tools/shaker/adxl345_pi.py --test
 
 Keep `tools/chopper` and `tools/shaker` side by side: the tuner uses the sensor code of the shaker.
 
+### Laptop instead of the Pi (macOS, Linux, Windows)
+
+Printer and S2DW (flashed with `s2dw_usb.uf2`) both plugged into the laptop, as for the
+[input shaper](SHAKER.md#laptop--btt-s2dw-no-raspberry-pi-no-klipper). The ports are found by themselves.
+
+```
+python3 -m pip install numpy pyserial
+python3 tools/shaker/laptop_s2dw.py --test
+```
+
 ## Run
 
-1. Disconnect OctoPrint from the printer (it stays connected otherwise and takes half of the replies).
+1. Disconnect OctoPrint from the printer; on a laptop, unplug the printer from the Pi and plug it into the
+   laptop, and close the slicer.
 2. Mode Normal, nothing printing, heaters off.
 3. **Home the printer first, then mount the sensor.** Homing Z with a sensor below the nozzle
    would press it into the bed. X: on the nozzle carriage. Y: on the bed. Fix it rigidly and leave
@@ -37,7 +48,7 @@ Keep `tools/chopper` and `tools/shaker` side by side: the tuner uses the sensor 
    python3 tools/chopper/chopper_tune.py X
    ```
 
-   `--sensor s2dw` for the S2DW. If Settings > Motor current shows another chopper preset than
+   An S2DW is used if one is plugged in, else the ADXL345. If Settings > Motor current shows another chopper preset than
    Default, name it: `--current quiet` (or `quieter`, `lowfreq`, or the four numbers).
 5. It takes about 13 minutes per axis. Ctrl-C stops it after the move that is running; the
    current setting is restored. In an emergency switch the printer off.

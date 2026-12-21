@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Find the X / Y spreadCycle chopper setting with the least motor vibration, by measurement.
 
-usage: chopper_tune.py X|Y [--port /dev/ttyACM0] [--sensor adxl|s2dw] [--current SETTING]
+usage: chopper_tune.py X|Y [--port PORT] [--sensor adxl|s2dw] [--current SETTING]
        chopper_tune.py X --dry-run        (show the plan and the time, nothing moves)
 
 Runs on the Raspberry Pi (or a laptop with the S2DW) next to the printer; the printer needs no
@@ -424,8 +424,8 @@ class Tuner:
 def main():
     ap = argparse.ArgumentParser(description='Measure and tune the X / Y chopper setting. See docs/CHOPPER.md.')
     ap.add_argument('axis', type=str.upper, choices=['X', 'Y'])
-    ap.add_argument('--port', default='/dev/ttyACM0', help='printer')
-    ap.add_argument('--sensor', default='adxl', choices=['adxl', 's2dw'])
+    ap.add_argument('--port', help='printer (default: found by its USB id)')
+    ap.add_argument('--sensor', choices=['adxl', 's2dw'], help='default: the S2DW if one is plugged in, else the ADXL345 on SPI')
     ap.add_argument('--sensor-port', help='S2DW: serial port, if it is not found')
     ap.add_argument('--spi', default='0.0', help='ADXL345: bus.device')
     ap.add_argument('--rate', type=int, default=1600, choices=[800, 1600, 3200], help='ADXL345: samples per second')
@@ -453,9 +453,19 @@ def main():
     print('Current setting: %s (restored at the end).' % text(a.current))
     if a.dry_run:
         return 0
+    import laptop_s2dw
+    s2dw_port, printer_port = laptop_s2dw.find_ports()
+    a.sensor_port = a.sensor_port or s2dw_port
+    a.sensor = a.sensor or ('s2dw' if a.sensor_port else 'adxl')
+    if a.sensor == 'adxl' and not sys.platform.startswith('linux'):
+        raise SystemExit('S2DW not found (USB id 2e8a): plugged in and flashed with s2dw_usb.uf2?')
+    a.port = a.port or printer_port
+    if not a.port:
+        raise SystemExit('printer not found (USB id 0483): switched on and plugged in? Or give it with --port')
+    print('printer %s, sensor %s' % (a.port, 'S2DW ' + a.sensor_port if a.sensor == 's2dw' else 'ADXL345 on SPI ' + a.spi))
     users = port_users(a.port)
     if users:
-        raise SystemExit('%s is in use by %s: disconnect OctoPrint first' % (a.port, ', '.join(users)))
+        raise SystemExit('%s is in use by %s: disconnect OctoPrint (or close the slicer) first' % (a.port, ', '.join(users)))
     if not a.yes:
         print('Homed BEFORE the sensor was mounted? Normal mode? Sensor fixed %s, its cable free over the whole travel?'
               % ('on the nozzle carriage' if a.axis == 'X' else 'on the bed'))
