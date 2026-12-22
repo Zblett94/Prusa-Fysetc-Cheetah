@@ -32,6 +32,7 @@ constexpr uint16_t DWELL_MS = 600;   // time moves are queued for each frequency
 struct Saved {
     float acceleration, travel_acceleration, max_jerk;
     uint32_t max_accel, min_segment_time_us;
+    uint8_t min_cruise;
     input_shaper::AxisConfig shaper;
 };
 
@@ -88,11 +89,12 @@ bool sweep(uint8_t axis, float f0, float f1, float step, bool interactive)
         return false;
     }
     Saved sv = { cs.acceleration, cs.travel_acceleration, cs.max_jerk[axis], cs.max_acceleration_mm_per_s2_normal[axis],
-                 cs.min_segment_time_us, motion_shaper_setting().axis[axis] };
+                 cs.min_segment_time_us, motion_min_cruise(), motion_shaper_setting().axis[axis] };
     input_shaper::AxisConfig off = sv.shaper;
     off.enabled = false;
     motion_set_shaper(axis, off);
     cs.max_jerk[axis] = 0.01f;     // every move starts and ends at rest
+    motion_set_min_cruise(0);      // the moves must accelerate and brake all the way
     cs.min_segment_time_us = 0;    // the short moves must not be slowed down
     KEEPALIVE_STATE(IN_HANDLER);
 
@@ -122,6 +124,7 @@ bool sweep(uint8_t axis, float f0, float f1, float step, bool interactive)
     cs.min_segment_time_us = sv.min_segment_time_us;
     reset_acceleration_rates();
     st_synchronize();
+    motion_set_min_cruise(sv.min_cruise);
     current_position[axis] = centre;
     plan_buffer_line_curposXYZE(100.f);
     st_synchronize();

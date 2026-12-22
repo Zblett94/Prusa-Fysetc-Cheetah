@@ -67,6 +67,7 @@ struct Cursor {
 Cursor cur[3][input_shaper::MAX_PULSES];
 Cursor cur_e;
 
+float min_cruise;              // minimum part of a move at constant speed, 0 = off
 float pa_k;
 uint16_t pa_box;               // box length (samples), 0 = pressure advance off
 int64_t pa_b1[PA_MAX_BOX], pa_b2[PA_MAX_BOX];
@@ -505,6 +506,10 @@ void set_pressure_advance(float k, float smooth_time) {
 
 float pressure_advance() { return pa_k; }
 
+void set_min_cruise(float ratio) {
+    min_cruise = ratio > 0.f ? (ratio < MIN_CRUISE_MAX ? ratio : MIN_CRUISE_MAX) : 0.f;
+}
+
 #ifdef MOTION_PHASE_CORRECTION
 bool phase_node_ok(const PhaseNode &n) {
     for (uint8_t d = 0; d < 2; ++d) {
@@ -595,6 +600,13 @@ void add_block(const BlockIn &in) {
     float vx = in.exit_speed;
     if (vn < ve) vn = ve;
     if (vx > vn) vx = vn;
+    if (min_cruise > 0.f && (in.steps[0] || in.steps[1])) {
+        // top speed at which acceleration and braking take (1 - ratio) of the distance
+        float v = sqrtf(mm * (1.f - min_cruise) * a + (ve * ve + vx * vx) * .5f);
+        if (v < ve) v = ve;
+        if (v < vx) v = vx;
+        if (v < vn) vn = v;
+    }
     float d_acc = (vn * vn - ve * ve) / (2.f * a);
     float d_dec = (vn * vn - vx * vx) / (2.f * a);
     if (d_acc + d_dec > mm) {

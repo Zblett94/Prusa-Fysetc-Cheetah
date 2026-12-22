@@ -4612,10 +4612,11 @@ static void lcd_shaper_defaults()
 static void lcd_motion_tuning_menu()
 {
     const input_shaper::Config &c = motion_shaper_setting();
-    char xf[10], yf[10], pa[8];
+    char xf[10], yf[10], pa[8], mc[5];
     snprintf(xf, sizeof(xf), "%.1fHz", c.axis[X_AXIS].frequency);
     snprintf(yf, sizeof(yf), "%.1fHz", c.axis[Y_AXIS].frequency);
     snprintf(pa, sizeof(pa), "%.3f", motion_pressure_advance());
+    snprintf(mc, sizeof(mc), "%u%%", motion_min_cruise());
     MENU_BEGIN();
     MENU_ITEM_BACK_P(_T(MSG_CALIBRATION));
     MENU_ITEM_TOGGLE_P(PSTR("X shaper"), lcd_shaper_type_name(c.axis[X_AXIS]), lcd_shaper_x_type);
@@ -4624,6 +4625,7 @@ static void lcd_motion_tuning_menu()
     MENU_ITEM_TOGGLE_P(PSTR("Y freq."), yf, lcd_shaper_y_freq);
     MENU_ITEM_TOGGLE_P(PSTR("Press.adv"), pa, lcd_pressure_advance_edit);
     MENU_ITEM_TOGGLE_P(PSTR("PA from G-code"), motion_pa_from_gcode() ? _T(MSG_YES) : _T(MSG_NO), lcd_pa_from_gcode_toggle);
+    MENU_ITEM_TOGGLE_P(PSTR("Min. cruise"), motion_min_cruise() ? mc : _T(MSG_OFF), motion_next_min_cruise);
     MENU_ITEM_FUNCTION_P(PSTR("Shaper defaults"), lcd_shaper_defaults);
     MENU_END();
 }

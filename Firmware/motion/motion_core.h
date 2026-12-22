@@ -76,6 +76,11 @@ void new_epoch();
 void set_shaper(uint8_t axis, const input_shaper::Pulses &pulses);
 void set_pressure_advance(float k, float smooth_time);
 float pressure_advance();
+//! Minimum part (0 = off .. MIN_CRUISE_MAX) of every X/Y move at constant speed: short moves get
+//! a lower top speed instead of accelerating and braking all the way. Start and end speed are the
+//! planner's, so the moves around are not changed. May be called while moving.
+constexpr float MIN_CRUISE_MAX = 0.9f;
+void set_min_cruise(float ratio);
 
 #ifdef MOTION_PHASE_CORRECTION
 // --- phase correction (X, Y) ---

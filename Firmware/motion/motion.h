@@ -37,6 +37,12 @@ void motion_restore_defaults();
 void motion_store_pressure_advance();
 float motion_pa_smooth_time();
 
+//! Minimum cruise ratio in percent (0 = off, max. 90), from the next move on. Not stored.
+void motion_set_min_cruise(uint8_t percent);
+uint8_t motion_min_cruise();
+//! LCD: off, 25, 50 %, off; stored
+void motion_next_min_cruise();
+
 //! Report settings and statistics (M593 / M572 without parameters)
 void motion_report_shaper();
 void motion_report_pressure_advance();

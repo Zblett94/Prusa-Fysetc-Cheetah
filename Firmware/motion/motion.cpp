@@ -39,6 +39,7 @@ static_assert(sizeof(StoredPressureAdvance) <= EEPROM_PRESSURE_ADVANCE_SIZE, "pr
 input_shaper::Config config;   // as configured (M593 / EEPROM)
 input_shaper::Config active;   // in use: Y frequency adjusted to the bed weight (M74)
 float bed_weight;              // g, 0 = not set
+uint8_t min_cruise;            // percent, 0 = off
 float pa_smooth_time = 0.04f;  // s (Buddy default)
 
 bool valid_axis(const StoredAxis &a) {
@@ -87,6 +88,8 @@ void motion_config_init() {
         extruder_advance_K = pa.k;
         pa_smooth_time = pa.smooth_time;
     }
+    const uint8_t mc = eeprom_read_byte((uint8_t *)EEPROM_MIN_CRUISE);
+    motion_set_min_cruise(mc <= 90 ? mc : 0);
     bed_weight = 0.f;
     update_active();
 }
@@ -158,6 +161,16 @@ void motion_set_pressure_advance(float k, float smooth_time) {
     extruder_advance_K = k;
     pa_smooth_time = smooth_time;
     motion_config_changed();
+}
+
+uint8_t motion_min_cruise() { return min_cruise; }
+void motion_set_min_cruise(uint8_t percent) {
+    min_cruise = percent;
+    motion::set_min_cruise(percent * 0.01f);
+}
+void motion_next_min_cruise() {
+    motion_set_min_cruise(min_cruise >= 50 ? 0 : min_cruise >= 25 ? 50 : 25);
+    eeprom_update_byte((uint8_t *)EEPROM_MIN_CRUISE, min_cruise);
 }
 
 float motion_pressure_advance() { return extruder_advance_K; }

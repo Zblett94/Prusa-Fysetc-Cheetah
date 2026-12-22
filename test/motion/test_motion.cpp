@@ -387,6 +387,67 @@ static void test_phase(const std::vector<Move> &square, const std::vector<Move> 
     enable_phase_correction(0, false);
 }
 
+// --- minimum cruise ratio ---
+//! top speed (mm/s, from the 1 ms samples, no shaper) and duration (ms) of moves along X
+static void cruise_run(const std::vector<Move> &moves, float ratio, double &vmax, double &ms, double &at_top) {
+    init();
+    const int32_t zero[AXES] = {};
+    reset(zero, 0);
+    set_min_cruise(ratio);
+    std::vector<BlockIn> blocks;
+    Reference ref;
+    build(moves, blocks, ref, 0);
+    g_samples.clear();
+    long count[AXES] = {}, expect[AXES] = {};
+    size_t next = 0;
+    for (;;) {
+        while (wants_block() && next < blocks.size()) add_block(blocks[next++]);
+        if (!produce_sample() && next >= blocks.size() && events_queued() == 0) break;
+        uint32_t e;
+        while (event_pop(e))
+            if (ev_type(e) == EV_STEP)
+                for (int a = 0; a < AXES; ++a)
+                    if (ev_mask(e) & (1 << a)) count[a] += (ev_dirs(e) & (1 << a)) ? -1 : 1;
+    }
+    for (const BlockIn &b : blocks) for (int a = 0; a < AXES; ++a) expect[a] += b.steps[a];
+    for (int a = 0; a < AXES; ++a) CHECK(count[a] == expect[a], "min cruise: axis %d ends at %ld, expected %ld", a, count[a], expect[a]);
+    CHECK(stats.gaps == 0, "min cruise: gaps");
+    vmax = ms = 0;
+    std::vector<double> v;
+    for (size_t i = 1; i < g_samples.size(); ++i) {
+        double s = 0;
+        for (int a = 0; a < AXES; ++a) s += pow((g_samples[i].p[a] - g_samples[i - 1].p[a]) / 256. / STEPS_PER_MM[a], 2);
+        v.push_back(sqrt(s) * 1000);
+        if (v.back() > vmax) vmax = v.back();
+        if (v.back() > 0) ++ms;
+    }
+    double top = 0, all = 0;
+    for (double x : v) { all += x; if (x > vmax * .98) top += x; }
+    at_top = top / all;
+    set_min_cruise(0);
+    g_samples.clear(); g_pa_in.clear();
+}
+
+static void test_min_cruise() {
+    double v0, t0, c0, v1, t1, c1;
+    const std::vector<Move> shorty = { { { 2, 0, 0, 0 }, 200, 0, 0, 1250 } };
+    cruise_run(shorty, 0, v0, t0, c0);
+    cruise_run(shorty, .5f, v1, t1, c1);
+    printf("min cruise 0.5, 2 mm move: top %.1f -> %.1f mm/s, %.0f -> %.0f ms, at top speed %.0f -> %.0f %%\n", v0, v1, t0, t1, c0 * 100, c1 * 100);
+    CHECK(fabs(v0 - 50) < 2 && fabs(v1 - sqrt(.5 * 2 * 1250)) < 1 && c1 > .48 && c1 < .56, "min cruise: wrong profile");
+    // with entry and exit speeds, and a move that has to accelerate all the way to its exit speed
+    const std::vector<Move> joined = { { { 2, 0, 0, 0 }, 200, 0, 50, 1250 * .5 }, { { 2, 0, 0, 0 }, 200, 50, 20, 1250 }, { { 0, 1, 0, .03 }, 200, 20, 0, 1250 } };
+    cruise_run(joined, .5f, v1, t1, c1);
+    CHECK(v1 > 49 && v1 < 55, "min cruise: joined moves top speed %.1f", v1);
+    // long moves, extruder only and Z moves do not change
+    const std::vector<Move> same[] = { { { { 100, 0, 0, 0 }, 100, 0, 0, 1250 } }, { { { 0, 0, 0, -0.8 }, 35, 0, 0, 1250 } }, { { { 0, 0, .2, 0 }, 12, 0, 0, 400 } } };
+    for (const auto &m : same) {
+        cruise_run(m, 0, v0, t0, c0);
+        cruise_run(m, .5f, v1, t1, c1);
+        CHECK(v0 == v1 && t0 == t1, "min cruise: changed a move it should not: %.2f %.2f", v0, v1);
+    }
+}
+
 int main() {
     // shaper sanity: MK3.5 defaults
     input_shaper::Pulses px, py;
@@ -439,6 +500,7 @@ int main() {
     run("retract E only", { { { 0, 0, 0, -0.8 }, 35, 0, 0, 1250 }, { { 0, 0, 0, 0.8 }, 35, 0, 0, 1250 } }, true, 0.04);
 
     test_phase(square, circle);
+    test_min_cruise();
 
     if (failures) {
         printf("%d FAILURES\n", failures);

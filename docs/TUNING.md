@@ -8,6 +8,7 @@ Both STM32 builds (SKR Mini E3 V3, Cheetah V3) have **Settings > Input shaper, P
 | X freq. / Y freq. | Shaper frequency, 10 to 100 Hz in 0.1 Hz steps (turn fast for 1 Hz steps) |
 | Press.adv | Pressure advance in seconds, 0 = off, in 0.001 steps (turn fast for 0.01) |
 | PA from G-code | No (default): the pressure advance of the slicer's filament profiles (`M572 S`, `M900 K`) is ignored, Press.adv is always used. Yes: the G-code may change it |
+| Min. cruise | Off (default), 25 or 50 %: this part of every X/Y move runs at constant speed. See below |
 | Shaper defaults | Back to the MK3.5 values: MZV, X 50.7 Hz, Y 40.6 Hz |
 
 Every change is stored at once and used from the next move on. The menu is not available
@@ -64,6 +65,17 @@ PrusaSlicer filament profiles (`M572 S...` of the MK3.5 profiles, `M900 K...` of
 ones) are ignored (the serial log says so). Set **PA from G-code** to Yes to let the
 filament profiles choose again, e.g. for different values per material (PETG and
 flexibles want more than PLA).
+
+## Minimum cruise ratio
+
+On short moves (small details, thin infill) the printer normally accelerates to the middle of the
+move and brakes again at once. With **Min. cruise** 50 % at least half of every move runs at constant
+speed, so the top speed of such moves is lower: less shaking and noise, but these areas take longer
+(the slicer's time estimate does not know about it). Long moves and the speed at the corners do not
+change; extruder only and Z moves are not affected. Klipper uses 50 % by default; here it is off.
+To compare, print the same part with Off and 50 %.
+
+`M205 C0.5` sets it for the running print only (0 = off), e.g. in the start G-code after `M555`.
 
 ## The same from G-code
 

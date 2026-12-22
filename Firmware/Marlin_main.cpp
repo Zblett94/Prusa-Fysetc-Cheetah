@@ -6450,7 +6450,7 @@ void process_commands()
     Set some advanced settings related to movement.
     #### Usage
 
-        M205 [ S | T | B | X | Y | Z | E ]
+        M205 [ S | T | B | X | Y | Z | E | C ]
 
     #### Parameters
     - `S` - Minimum feedrate for print moves (unit/s)
@@ -6460,6 +6460,7 @@ void process_commands()
     - `Y` - Maximum Y jerk (units/s)
     - `Z` - Maximum Z jerk (units/s)
     - `E` - Maximum E jerk (units/s)
+    - `C` - STM32 port: minimum cruise ratio 0 to 0.9, 0 = off (until the next print or restart)
     */
     case 205:
     {
@@ -6477,6 +6478,14 @@ void process_commands()
 #endif
           cs.max_jerk[E_AXIS] = e;
       }
+#ifdef MOTION_ENGINE
+      if(code_seen('C'))
+      {
+          const float c = code_value();
+          if (c >= 0.f && c <= 0.9f) motion_set_min_cruise((uint8_t)(c * 100.f + 0.5f));
+          else SERIAL_ECHOLNPGM("?Minimum cruise ratio (C) value out of range (0-0.9)");
+      }
+#endif
     }
     break;
 
