@@ -1,12 +1,14 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 609c575..9b248f0 100644
+index 609c575..cbd16f3 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -257,6 +257,7 @@ set(FW_SOURCES
+@@ -257,6 +257,9 @@ set(FW_SOURCES
      speed_lookuptable.cpp
      spi.c
      SpoolJoin.cpp
 +    input_shaper.cpp
++    speed_mode.cpp
++    speed_mode_core.cpp
      stepper.cpp
      stopwatch.cpp
      strtod.c
@@ -63,18 +65,29 @@ index 5826b0a..0b3ef13 100644
    // steps per sq second need to be updated to agree with the units per sq second
      reset_acceleration_rates();
 diff --git a/Firmware/Marlin_main.cpp b/Firmware/Marlin_main.cpp
-index 2009923..9de209d 100644
+index 2009923..0540146 100644
 --- a/Firmware/Marlin_main.cpp
 +++ b/Firmware/Marlin_main.cpp
-@@ -63,6 +63,7 @@
+@@ -63,6 +63,8 @@
  #include "planner.h"
  #include "host.h"
  #include "stepper.h"
 +#include "input_shaper.h"
++#include "speed_mode.h"
  #include "temperature.h"
  #include "fancheck.h"
  #include "motion_control.h"
-@@ -1882,6 +1883,54 @@ static void clean_up_after_endstop_move(int original_feedmultiply) {
+@@ -1231,6 +1233,9 @@ void setup()
+ 	//lcd_update_enable(false); // why do we need this?? - andre
+ 	// loads data from EEPROM if available else uses defaults (and resets step acceleration rate)
+ 
++#ifdef SPEED_MODE
++	speed_mode_init();
++#endif
+ 	bool previous_settings_retrieved = false;
+ 	uint8_t hw_changed = check_printer_version();
+ 	if (!(hw_changed & 0b10)) { //if printer version wasn't changed, check for eeprom version and retrieve settings from eeprom in case that version wasn't changed
+@@ -1882,6 +1887,54 @@ static void clean_up_after_endstop_move(int original_feedmultiply) {
      previous_millis_cmd.start();
  }
  
@@ -129,7 +142,37 @@ index 2009923..9de209d 100644
  #ifdef LIN_ADVANCE
     /**
      * M900: Set and/or Get advance K factor
-@@ -6946,6 +6995,25 @@ void process_commands()
+@@ -2373,6 +2426,9 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
+ 	// Flag for the display update routine and to disable the print cancelation during homing.
+ 	st_synchronize();
+ 	homing_flag = true;
++#ifdef SPEED_MODE
++	speed_mode_reset();
++#endif
+ 
+ #if 0
+ 	SERIAL_ECHOPGM("G28, initial ");  print_world_coordinates();
+@@ -6375,6 +6431,9 @@ void process_commands()
+         if (code_seen('B')) //backup current speed factor
+         {
+             saved_feedmultiply_mm = feedmultiply;
++#ifdef SPEED_MODE
++            speed_mode_hold(true); // MMU tool change of PrusaSlicer: starts with M220 B, ends with M220 R
++#endif
+             codesWereSeen = true;
+         }
+         if (code_seen('S'))
+@@ -6385,6 +6444,9 @@ void process_commands()
+         if (code_seen('R')) //restore previous feedmultiply
+         {
+             feedmultiply = saved_feedmultiply_mm;
++#ifdef SPEED_MODE
++            speed_mode_hold(false);
++#endif
+             codesWereSeen = true;
+         }
+         if (!codesWereSeen)
+@@ -6946,6 +7008,35 @@ void process_commands()
          }
      } break;
  
@@ -152,21 +195,80 @@ index 2009923..9de209d 100644
 +    break;
 +#endif
 +
++#ifdef SPEED_MODE
++    /*!
++    ### M976 - Speed mode
++    `M976 [S<0|1>] [P<percent>] [A<mm/s^2>]`: off / on, highest speed factor, acceleration; reports the state
++    */
++    case 976:
++        gcode_M976();
++    break;
++#endif
++
      #ifdef FILAMENTCHANGEENABLE
  
      /*!
+@@ -8722,10 +8813,18 @@ void prepare_move(uint16_t start_segment_idx)
+       plan_buffer_line_destinationXYZE(feedrate/60);
+   }
+   else {
++#ifdef SPEED_MODE
++    const float speed = speed_mode_begin(hypotf(destination[X_AXIS] - current_position[X_AXIS], destination[Y_AXIS] - current_position[Y_AXIS]));
++#else
++    constexpr float speed = 1.f;
++#endif
+ #ifdef MESH_BED_LEVELING
+-    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], feedrate*feedmultiply*(1./(60.f*100.f)), start_segment_idx);
++    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], speed*feedrate*feedmultiply*(1./(60.f*100.f)), start_segment_idx);
+ #else
+-     plan_buffer_line_destinationXYZE(feedrate*feedmultiply*(1./(60.f*100.f)));
++     plan_buffer_line_destinationXYZE(speed*feedrate*feedmultiply*(1./(60.f*100.f)));
++#endif
++#ifdef SPEED_MODE
++    speed_mode_end();
+ #endif
+   }
+ 
+@@ -8734,8 +8833,23 @@ void prepare_move(uint16_t start_segment_idx)
+ 
+ void prepare_arc_move(bool isclockwise, uint16_t start_segment_idx) {
+     float r = hypot(offset[X_AXIS], offset[Y_AXIS]); // Compute arc radius for mc_arc
++#ifdef SPEED_MODE
++    // angle as in mc_arc(): counterclockwise, 0 is a full circle
++    const float ex = destination[X_AXIS] - current_position[X_AXIS] - offset[X_AXIS];
++    const float ey = destination[Y_AXIS] - current_position[Y_AXIS] - offset[Y_AXIS];
++    float angle = atan2f(-offset[X_AXIS] * ey + offset[Y_AXIS] * ex, -offset[X_AXIS] * ex - offset[Y_AXIS] * ey);
++    if (angle < 0) angle += 2 * M_PI;
++    if (isclockwise) angle = 2 * M_PI - angle;
++    if (angle == 0) angle = 2 * M_PI;
++    const float speed = speed_mode_begin(r * angle);
++#else
++    constexpr float speed = 1.f;
++#endif
+     // Trace the arc
+-    mc_arc(current_position, destination, offset, (feedrate * feedmultiply) * (1.f / 6000.f), r, isclockwise, start_segment_idx);
++    mc_arc(current_position, destination, offset, speed * (feedrate * feedmultiply) * (1.f / 6000.f), r, isclockwise, start_segment_idx);
++#ifdef SPEED_MODE
++    speed_mode_end();
++#endif
+     // As far as the parser is concerned, the position is now == target. In reality the
+     // motion control system might still be processing the action and the real tool position
+     // in any intermediate location.
 diff --git a/Firmware/eeprom.h b/Firmware/eeprom.h
-index 6e65716..e9da335 100644
+index 6e65716..f4de08b 100644
 --- a/Firmware/eeprom.h
 +++ b/Firmware/eeprom.h
-@@ -668,8 +668,9 @@ static Sheets * const EEPROM_Sheets_base = (Sheets*)(EEPROM_SHEETS_BASE);
+@@ -668,8 +668,12 @@ static Sheets * const EEPROM_Sheets_base = (Sheets*)(EEPROM_SHEETS_BASE);
  #define EEPROM_UVLO_MIN_SEGMENT_TIME_US (EEPROM_UVLO_MIN_TRAVEL_FEEDRATE-4) //uint32_t
  #define EEPROM_UVLO_MAX_JERK (EEPROM_UVLO_MIN_SEGMENT_TIME_US-4*4) // 4 x float
  #define EEPROM_CHECK_FILAMENT (EEPROM_UVLO_MAX_JERK-1) // uint8_t
 +#define EEPROM_INPUT_SHAPER (EEPROM_CHECK_FILAMENT-8) // 2 x shaper::AxisConfig
  //This is supposed to point to last item to allow EEPROM overrun check. Please update when adding new items.
 -#define EEPROM_LAST_ITEM EEPROM_CHECK_FILAMENT
-+#define EEPROM_LAST_ITEM EEPROM_INPUT_SHAPER
++#define EEPROM_SPEED_MODE (EEPROM_INPUT_SHAPER-1) // uint8 1 = on
++#define EEPROM_SPEED_MODE_BOOST (EEPROM_SPEED_MODE-1) // uint8 speed factor / 10 %
++#define EEPROM_SPEED_MODE_ACCEL (EEPROM_SPEED_MODE_BOOST-1) // uint8 acceleration / 100 mm/s^2
++#define EEPROM_LAST_ITEM EEPROM_SPEED_MODE_ACCEL
  // !!!!!
  // !!!!! this is end of EEPROM section ... all updates MUST BE inserted before this mark !!!!!
  // !!!!!
@@ -688,10 +790,18 @@ index dc812a8..626c948 100644
  
  float planner_get_machine_position_E_mm() {
 diff --git a/Firmware/planner.cpp b/Firmware/planner.cpp
-index 26691f6..104f3eb 100644
+index 26691f6..009d9f7 100644
 --- a/Firmware/planner.cpp
 +++ b/Firmware/planner.cpp
-@@ -651,6 +651,7 @@ void planner_abort_hard()
+@@ -52,6 +52,7 @@
+  */
+ 
+ #include "Marlin.h"
++#include "speed_mode.h"
+ #include "planner.h"
+ #include "stepper.h"
+ #include "temperature.h"
+@@ -651,6 +652,7 @@ void planner_abort_hard()
  {
      // Abort the stepper routine and flush the planner queue.
      DISABLE_STEPPER_DRIVER_INTERRUPT();
@@ -699,6 +809,64 @@ index 26691f6..104f3eb 100644
  
      // Now the front-end (the Marlin_main.cpp with its current_position) is out of sync.
      planner_reset_position();
+@@ -924,12 +926,19 @@ Having the real displacement of the head, we can calculate the total movement le
+   // Calculate and limit speed in mm/sec for each axis
+   float current_speed[4];
+   float speed_factor = 1.0; //factor <=1 do decrease speed
++#ifdef SPEED_MODE
++  const float speed_accel_factor = speed_mode_accel_factor();
++#endif
+   for(int i=0; i < 4; i++)
+   {
+     current_speed[i] = delta_mm[i] * inverse_second;
+-	if(fabs(current_speed[i]) > max_feedrate[i])
++    float max_speed = max_feedrate[i];
++#ifdef SPEED_MODE
++    if (i <= Y_AXIS && speed_accel_factor > 0.f) max_speed = NORMAL_MAX_FEEDRATE_XY; // instead of the limit of the file
++#endif
++	if(fabs(current_speed[i]) > max_speed)
+ 	{
+-      speed_factor = min(speed_factor, max_feedrate[i] / fabs(current_speed[i]));
++      speed_factor = min(speed_factor, max_speed / fabs(current_speed[i]));
+ 	}
+   }
+ 
+@@ -961,7 +970,14 @@ Having the real displacement of the head, we can calculate the total movement le
+   }
+   else
+   {
+-    accel = ceil((block->steps[E_AXIS].wide ? cs.acceleration : cs.travel_acceleration) * steps_per_mm); // convert to: acceleration steps/sec^2
++    float accel_mm = block->steps[E_AXIS].wide ? cs.acceleration : cs.travel_acceleration;
++#ifdef SPEED_MODE
++    if (speed_accel_factor > 0.f) {
++        accel_mm *= speed_accel_factor;
++        if (accel_mm > NORMAL_MAX_ACCEL_XY) accel_mm = NORMAL_MAX_ACCEL_XY;
++    }
++#endif
++    accel = ceil(accel_mm * steps_per_mm); // convert to: acceleration steps/sec^2
+ 
+     #ifdef LIN_ADVANCE
+     /**
+@@ -1011,9 +1027,17 @@ Having the real displacement of the head, we can calculate the total movement le
+     // Limit acceleration per axis
+     for (uint8_t axis = 0; axis < NUM_AXIS; axis++)
+     {
+-      if(block->steps[axis].wide && max_acceleration_steps_per_s2[axis] < accel)
++      uint32_t axis_max = max_acceleration_steps_per_s2[axis];
++#ifdef SPEED_MODE
++      if (axis <= Y_AXIS && speed_accel_factor > 0.f) {
++          float a = max_acceleration_mm_per_s2[axis] * speed_accel_factor;
++          if (a > NORMAL_MAX_ACCEL_XY) a = NORMAL_MAX_ACCEL_XY;
++          axis_max = a * cs.axis_steps_per_mm[axis];
++      }
++#endif
++      if(block->steps[axis].wide && axis_max < accel)
+       {
+-        const float max_possible = float(max_acceleration_steps_per_s2[axis]) * float(block->step_event_count.wide) / float(block->steps[axis].wide);
++        const float max_possible = float(axis_max) * float(block->step_event_count.wide) / float(block->steps[axis].wide);
+         if (max_possible < accel) accel = max_possible;
+       }
+     }
 diff --git a/Firmware/power_panic.cpp b/Firmware/power_panic.cpp
 index 55c790c..553e301 100644
 --- a/Firmware/power_panic.cpp
@@ -719,6 +887,239 @@ index 55c790c..553e301 100644
  
      // Conserve power as soon as possible.
      disable_x();
+diff --git a/Firmware/speed_mode.cpp b/Firmware/speed_mode.cpp
+new file mode 100644
+index 0000000..586deed
+--- /dev/null
++++ b/Firmware/speed_mode.cpp
+@@ -0,0 +1,107 @@
++#include "Marlin.h"
++#ifdef SPEED_MODE
++#include "speed_mode.h"
++#include "speed_mode_core.h"
++#include "cmdqueue.h"
++#include "eeprom.h"
++#include "planner.h"
++#include "tmc2130.h"
++#include "mmu2.h"
++
++namespace {
++
++// limits of the stock MK3S: a file with higher ones was sliced for a fast printer
++constexpr float STOCK_ACCEL = 1250;
++constexpr float STOCK_FEEDRATE = 200;
++constexpr uint16_t BOOST_MIN = 150, BOOST_MAX = 300, BOOST_DEFAULT = 200, BOOST_STEP = 50;
++constexpr uint16_t ACCEL_MIN = 2000, ACCEL_MAX = NORMAL_MAX_ACCEL_XY, ACCEL_STEP = 500;
++
++speed_mode::Core core;
++bool selected;
++uint16_t boost = BOOST_DEFAULT;
++uint16_t accel = ACCEL_MAX;
++float accel_factor; // of the move being planned, 0 = normal
++
++bool stock_file() {
++    return cs.max_acceleration_mm_per_s2_normal[X_AXIS] <= STOCK_ACCEL && cs.max_acceleration_mm_per_s2_normal[Y_AXIS] <= STOCK_ACCEL
++        && cs.max_feedrate_normal[X_AXIS] <= STOCK_FEEDRATE && cs.max_feedrate_normal[Y_AXIS] <= STOCK_FEEDRATE;
++}
++
++uint8_t tool() { return MMU2::mmu2.Enabled() ? MMU2::mmu2.get_current_tool() : 0; }
++
++bool set_boost(uint16_t v) {
++    if (v < 100 || v > BOOST_MAX) return false;
++    boost = v;
++    eeprom_update_byte((uint8_t *)EEPROM_SPEED_MODE_BOOST, v / 10);
++    return true;
++}
++
++bool set_accel(uint16_t v) {
++    if (v < STOCK_ACCEL || v > ACCEL_MAX) return false;
++    accel = v / 100 * 100;
++    eeprom_update_byte((uint8_t *)EEPROM_SPEED_MODE_ACCEL, v / 100);
++    return true;
++}
++
++} // namespace
++
++void speed_mode_init() {
++    selected = eeprom_read_byte((uint8_t *)EEPROM_SPEED_MODE) == 1;
++    const uint16_t b = eeprom_read_byte((uint8_t *)EEPROM_SPEED_MODE_BOOST) * 10;
++    const uint16_t a = eeprom_read_byte((uint8_t *)EEPROM_SPEED_MODE_ACCEL) * 100;
++    boost = b >= 100 && b <= BOOST_MAX ? b : BOOST_DEFAULT;
++    accel = a >= 1200 && a <= ACCEL_MAX ? a : ACCEL_MAX;
++}
++
++bool speed_mode_selected() { return selected; }
++void speed_mode_select(bool on) {
++    if (on && !selected) { // nothing was recorded while the mode was off
++        const bool held = core.on_hold();
++        core.reset();
++        core.hold(held);
++    }
++    selected = on;
++    eeprom_update_byte((uint8_t *)EEPROM_SPEED_MODE, on);
++}
++
++uint16_t speed_mode_boost() { return boost; }
++void speed_mode_next_boost() { set_boost(boost >= BOOST_MAX ? BOOST_MIN : boost / BOOST_STEP * BOOST_STEP + BOOST_STEP); }
++uint16_t speed_mode_accel() { return accel; }
++void speed_mode_next_accel() { set_accel(accel >= ACCEL_MAX ? ACCEL_MIN : accel / ACCEL_STEP * ACCEL_STEP + ACCEL_STEP); }
++
++void speed_mode_reset() { core.reset(); }
++void speed_mode_hold(bool on) { core.hold(on); }
++
++float speed_mode_begin(float length) {
++    accel_factor = 0;
++    if (!selected || !printJobOngoing()) return 1.f;
++    const float dz = destination[Z_AXIS] - current_position[Z_AXIS];
++    const float f = core.factor({ sqrtf(length * length + dz * dz), destination[Z_AXIS],
++        destination[E_AXIS] - current_position[E_AXIS], feedrate * (1.f / 60.f), tool() }, boost * 0.01f);
++    if (tmc2130_mode != TMC2130_MODE_NORMAL || !core.fast() || !stock_file()) return 1.f;
++    accel_factor = accel * (1.f / STOCK_ACCEL);
++    return f;
++}
++
++void speed_mode_end() { accel_factor = 0; }
++float speed_mode_accel_factor() { return accel_factor; }
++
++//! ### M976 - Speed mode 
++//! `M976 [S<0|1>] [P<percent>] [A<mm/s^2>]`: off / on, highest speed factor (100 to 300 %), acceleration of
++//! moves which the file prints with 1250 mm/s^2 (1250 to 4000). Stored. Reports the state.
++void gcode_M976() {
++    bool ok = true;
++    if (code_seen('S')) speed_mode_select(code_value_uint8() != 0);
++    if (code_seen('P')) ok &= set_boost(constrain(code_value(), 0.f, 999.f));
++    if (code_seen('A')) ok &= set_accel(constrain(code_value(), 0.f, 60000.f));
++    if (!ok) SERIAL_ECHOLNPGM("?M976: value out of range (P 100-300, A 1250-4000)");
++    const char *state = PSTR("on");
++    if (!selected) state = PSTR("off");
++    else if (tmc2130_mode != TMC2130_MODE_NORMAL) state = PSTR("waits (Stealth mode)");
++    else if (!stock_file()) state = PSTR("waits (file has higher limits than a stock MK3S)");
++    else if (core.on_hold()) state = PSTR("waits (tool change)");
++    else if (!core.fast()) state = PSTR("waits (first layer)");
++    printf_P(PSTR("echo:Speed mode %S, P%u A%u, layer %.2f, flow limit %.1f mm3/s\n"), state, boost, accel,
++        (double)core.layer_factor(), (double)(core.max_flow(tool()) * 2.405f));
++}
++#endif // SPEED_MODE
+diff --git a/Firmware/speed_mode.h b/Firmware/speed_mode.h
+new file mode 100644
+index 0000000..97e2503
+--- /dev/null
++++ b/Firmware/speed_mode.h
+@@ -0,0 +1,22 @@
++//! @file
++//! Speed mode (Settings > Mode). Files sliced with the standard MK3S profiles run
++//! faster, up to the limits of this printer.
++#pragma once
++#include <stdint.h>
++
++void speed_mode_init();               //!< settings from the EEPROM
++bool speed_mode_selected();
++void speed_mode_select(bool on);      //!< stored
++uint16_t speed_mode_boost();          //!< percent
++void speed_mode_next_boost();
++uint16_t speed_mode_accel();          //!< mm/s^2 for what the file prints with 1250
++void speed_mode_next_accel();
++void speed_mode_reset();              //!< homing: a new print starts
++void speed_mode_hold(bool on);        //!< M220 B / M220 R around an MMU tool change
++//! G0/G1/G2/G3 with X or Y: factor of the speed. The planner uses the higher limits until speed_mode_end()
++//! @param length mm
++float speed_mode_begin(float length);
++void speed_mode_end();
++//! Current move: factor of the acceleration, 0 = not a fast move
++float speed_mode_accel_factor();
++void gcode_M976();
+diff --git a/Firmware/speed_mode_core.cpp b/Firmware/speed_mode_core.cpp
+new file mode 100644
+index 0000000..e9f8de9
+--- /dev/null
++++ b/Firmware/speed_mode_core.cpp
+@@ -0,0 +1,37 @@
++#include "speed_mode_core.h"
++#include <math.h>
++
++namespace speed_mode {
++
++void Core::reset() { *this = Core(); }
++
++float Core::factor(const Move &m, float boost) {
++    if (held || !(m.length > 0.f) || !(m.feedrate > 0.f)) return 1.f;
++    const bool extruding = m.e > 0.f;
++    if (extruding && fabsf(m.z - layer_z) > 0.03f) {
++        // The slicer slows small layers down so that they can cool. The previous layer tells
++        // how much time there is to gain; the first layer is slow and tells nothing.
++        layer_boost = layer_z > first_layer_max_z ? fmaxf(layer_time / min_layer_time, 1.f) : 1.f;
++        layer_time = 0;
++        layer_z = m.z;
++    }
++    layer_time += m.length / m.feedrate;
++    if (layer_z <= first_layer_max_z) {
++        if (extruding) // purge lines before the first layer do not count
++            for (float &f : flow) f = 0;
++        return 1.f;
++    }
++    if (m.e < 0.f) return 1.f; // wipe while retracting
++    float f = fminf(boost, layer_boost);
++    if (extruding) {
++        // The slicer keeps all moves below the maximum volumetric speed of the filament, and the
++        // infill of the MK3S SPEED profiles reaches it: never more than the file itself asked for.
++        const uint8_t t = m.tool < tools ? m.tool : 0;
++        const float now = m.e * m.feedrate / m.length;
++        if (now > flow[t] && m.length >= min_learn_length) flow[t] = now;
++        f = fminf(f, flow[t] / now);
++    }
++    return fmaxf(f, 1.f);
++}
++
++} // namespace speed_mode
+diff --git a/Firmware/speed_mode_core.h b/Firmware/speed_mode_core.h
+new file mode 100644
+index 0000000..a5d8ccd
+--- /dev/null
++++ b/Firmware/speed_mode_core.h
+@@ -0,0 +1,43 @@
++//! @file
++//! Speed mode: how much faster a move of a G-code sliced for the stock MK3S may run.
++//! No dependency on the rest of the firmware.
++#pragma once
++#include <stdint.h>
++
++namespace speed_mode {
++
++constexpr uint8_t tools = 5;
++constexpr float first_layer_max_z = 0.36f; //!< mm, moves up to here are the first layer
++constexpr float min_layer_time = 15.f;     //!< s, cooling: layers are not made shorter than this
++constexpr float min_learn_length = 2.f;    //!< mm, shorter moves are too coarsely rounded to tell the flow
++
++struct Move {
++    float length;   //!< mm in XY(Z), arcs along the arc
++    float z;        //!< mm, G-code height at the end of the move
++    float e;        //!< mm of filament
++    float feedrate; //!< mm/s of the G-code
++    uint8_t tool;
++};
++
++class Core {
++public:
++    void reset();               //!< new print
++    void hold(bool on) { held = on; } //!< MMU tool change: ramming and purging as sliced
++    //! Speed factor (>= 1) of the move and update of what is known about the print.
++    //! @param boost highest factor
++    float factor(const Move &m, float boost);
++    //! The move just passed to factor() may use the higher acceleration
++    bool fast() const { return !held && layer_z > first_layer_max_z; }
++    float max_flow(uint8_t tool) const { return flow[tool < tools ? tool : 0]; } //!< mm of filament per s
++    float layer_factor() const { return layer_boost; }
++    bool on_hold() const { return held; }
++
++private:
++    float flow[tools] = {};
++    float layer_z = 0;
++    float layer_time = 0;    //!< s, at the speeds of the G-code, without acceleration (as the slicer counts)
++    float layer_boost = 1;   //!< limit from the duration of the previous layer
++    bool held = false;
++};
++
++} // namespace speed_mode
 diff --git a/Firmware/stepper.cpp b/Firmware/stepper.cpp
 index 16fad21..dda5290 100644
 --- a/Firmware/stepper.cpp
@@ -1077,18 +1478,52 @@ index c5c7cb6..1084cf9 100644
  void digitalPotWrite(int address, int value);
  #endif //defined(DIGIPOTSS_PIN) && DIGIPOTSS_PIN > -1
 diff --git a/Firmware/ultralcd.cpp b/Firmware/ultralcd.cpp
-index f9a2b4f..1eb20d3 100644
+index f9a2b4f..a93dced 100644
 --- a/Firmware/ultralcd.cpp
 +++ b/Firmware/ultralcd.cpp
-@@ -46,6 +46,7 @@
+@@ -46,6 +46,8 @@
  #include "Prusa_farm.h"
  
  #include "power_panic.h"
 +#include "input_shaper.h"
++#include "speed_mode.h"
  
  static void lcd_sd_updir();
  static void lcd_mesh_bed_leveling_settings();
-@@ -4521,6 +4522,112 @@ static void lcd_settings_linearity_correction_menu_save() {
+@@ -3404,6 +3406,13 @@ static void lcd_mmu_mode_toggle() {
+ #endif //MMU_FORCE_STEALTH_MODE
+ 
+ static void lcd_silent_mode_set() {
++#ifdef SPEED_MODE
++	// Normal > Speed > Stealth. Speed uses the drivers like Normal: the change needs no stop
++	if (SilentModeMenu == SILENT_MODE_NORMAL) {
++		speed_mode_select(!speed_mode_selected());
++		if (speed_mode_selected()) return;
++	}
++#endif
+ 	switch (SilentModeMenu) {
+ #ifdef TMC2130
+ 	case SILENT_MODE_NORMAL: SilentModeMenu = SILENT_MODE_STEALTH; break;
+@@ -4153,7 +4162,18 @@ static void SETTINGS_SILENT_MODE()
+             }
+ 			else
+             {
++#ifdef SPEED_MODE
++                MENU_ITEM_TOGGLE_P(_T(MSG_MODE), speed_mode_selected() ? _T(MSG_SPEED) : _T(MSG_NORMAL), lcd_silent_mode_set);
++                if (speed_mode_selected()) {
++                    char value[6];
++                    snprintf_P(value, sizeof(value), PSTR("%u%%"), speed_mode_boost());
++                    MENU_ITEM_TOGGLE(PSTR("Speed boost"), value, speed_mode_next_boost);
++                    snprintf_P(value, sizeof(value), PSTR("%u"), speed_mode_accel());
++                    MENU_ITEM_TOGGLE(PSTR("Speed accel"), value, speed_mode_next_accel);
++                }
++#else
+                 MENU_ITEM_TOGGLE_P(_T(MSG_MODE), _T(MSG_NORMAL), lcd_silent_mode_set);
++#endif
+             }
+             MENU_ITEM_TOGGLE_P(_T(MSG_CRASHDETECT), eeprom_read_byte((uint8_t*)EEPROM_CRASH_DET) ? _T(MSG_ON) : _T(MSG_OFF), crash_mode_switch);
+         }
+@@ -4521,6 +4541,112 @@ static void lcd_settings_linearity_correction_menu_save() {
  }
  #endif //TMC2130
  
@@ -1201,7 +1636,7 @@ index f9a2b4f..1eb20d3 100644
  static void lcd_calibration_menu()
  {
      MENU_BEGIN();
-@@ -4544,6 +4651,9 @@ static void lcd_calibration_menu()
+@@ -4544,6 +4670,9 @@ static void lcd_calibration_menu()
  
      MENU_ITEM_SUBMENU_P(_T(MSG_BED_CORRECTION_MENU), lcd_adjust_bed);
      MENU_ITEM_SUBMENU_P(_T(MSG_PID_EXTRUDER), pid_extruder);
@@ -1212,10 +1647,10 @@ index f9a2b4f..1eb20d3 100644
      MENU_ITEM_SUBMENU_P(_T(MSG_SHOW_END_STOPS), menu_show_end_stops);
  #endif
 diff --git a/Firmware/variants/MK3S.h b/Firmware/variants/MK3S.h
-index 32ca987..73b7752 100644
+index 32ca987..9f091bc 100644
 --- a/Firmware/variants/MK3S.h
 +++ b/Firmware/variants/MK3S.h
-@@ -110,8 +110,11 @@
+@@ -110,8 +110,12 @@
  #define SILENT_MAX_FEEDRATE_XY   100  // max feedrate in mm/s
  
  //Normal mode limits
@@ -1226,6 +1661,7 @@ index 32ca987..73b7752 100644
 +
 +//Input shaper for X and Y, M593 and Calibration > Input shaper
 +#define INPUT_SHAPER
++#define SPEED_MODE   //Speed mode: files sliced for the stock MK3S run faster, Settings > Mode and M976
  
  //number of bytes from end of the file to start check
  #define END_FILE_SECTION 30720

@@ -1,4 +1,4 @@
-# Input shaping for the stock MK3S/MK3S+ (Einsy RAMBo)
+# Input shaping and Speed mode for the stock MK3S/MK3S+ (Einsy RAMBo)
 
 A patch for the unmodified Prusa Firmware 3.14.1. It is separate from the Cheetah firmware in the
 rest of this repository; the Cheetah images do not run on an Einsy and the other way round.
@@ -9,6 +9,8 @@ rest of this repository; the Cheetah images do not run on an Einsy and the other
 
 - Input shaper for X and Y with ZV, ZVD, MZV and EI, set in **Calibration > Input shaper** or with
   `M593`. It is **on by default** with the MK3.5 values: MZV, X 50.7 Hz, Y 40.6 Hz, damping 0.1.
+- **Speed mode** in Settings > Mode: files sliced with the standard MK3S profiles run faster. Off by
+  default, see below.
 - `M201`/`M203` accept up to 4000 mm/s² and 250 mm/s for X/Y in normal mode (stock: 2500 and 200).
   The default values stay as they are.
 - English only. The multi-language build does not fit (3.6 KB too large).
@@ -34,7 +36,7 @@ Stay next to the printer, with the power switch in reach.
    G28 and G80" is normal until the printer was homed and the bed probed.
 4. "Underruns" should stay 0. A higher number means the processor was too slow for a moment and the
    motion paused for a fraction of a millisecond; please note the file.
-5. Then raise the acceleration in steps (e.g. 1250, 2000, 3000, 4000).
+5. Then try the Speed mode with the same file, first with Speed accel 2000, and raise it in steps.
 
 ## Menu
 
@@ -45,6 +47,46 @@ Calibration > Input shaper, hidden while printing. Changes are stored at once.
 | X shaper, Y shaper | click for the next type: ZV, ZVD, MZV, EI, Off |
 | X freq., Y freq. | turn to change by 0.1 Hz, faster when turned fast; click to store |
 | Shaper defaults | back to the MK3.5 values |
+
+## Speed mode
+
+**Settings > Mode** (also in *Tune* during a print) steps through Normal, **Speed** and Stealth.
+Nothing changes in the slicer. With PrusaSlicer's "0.20mm SPEED @MK3" and the default settings:
+
+| | File | Speed mode |
+|---|---|---|
+| Inner / outer walls | 60 / 35 mm/s | 120 / 70 mm/s |
+| Top layer, gap fill, supports | 50 / 40 / 50 mm/s | 100 / 80 / 100 mm/s |
+| Bridges | 25 mm/s | 50 mm/s |
+| Infill | flow limit of the filament | the same |
+| Travel | 180 mm/s | 250 mm/s |
+| Acceleration, walls / rest | 800 / 1000 mm/s² | 2560 / 3200 mm/s² |
+
+Linear Advance limits the acceleration of printing moves as on the stock printer: with K 0.05 (PLA) to
+about 2650 mm/s², with K 0.08 (PETG) to about 1650 mm/s² (0.45 x 0.2 mm lines).
+
+As sliced:
+
+- the **first layer** (the second one has the higher acceleration only),
+- everything that would need more **filament flow** than the fastest move of the file so far; PrusaSlicer
+  keeps all moves below the maximum of the filament. Flexible filament prints as sliced, files without
+  fast infill gain little. Every MMU filament has its own limit,
+- **small layers**: judged by the layer before, a layer is not planned shorter than 15 s,
+- **MMU tool changes** (between `M220 B` and `M220 R`),
+- files which set higher limits than those of the stock MK3S (200 mm/s, 1250 mm/s²).
+
+With Mode at Speed two more items appear below it. They are stored and may be changed during a print:
+
+| Item | Meaning |
+|---|---|
+| Speed boost | highest factor of the speeds: 150, 200 (default), 250 or 300 % |
+| Speed accel | what 1250 mm/s² in the file becomes: 2000 to 4000 (default) mm/s² |
+
+If layers shift, corners ring or crash detection reports crashes that did not happen, lower Speed accel
+first. The remaining time comes from the slicer and is too long.
+
+`M976` reports the state; `M976 S1` / `S0` switches the mode, `P` (100 to 300) and `A` (1250 to 4000) set
+the values.
 
 ## M593
 
@@ -75,8 +117,8 @@ ATmega2560 in simavr running the complete firmware:
 
 | | Stock | With shaper |
 |---|---|---|
-| Flash (of 253,952 bytes) | 230,744 | 241,470 |
-| Static RAM (of 8,192 bytes) | 5,665 | 6,275 |
+| Flash (of 253,952 bytes) | 230,744 | 245,642 |
+| Static RAM (of 8,192 bytes) | 5,665 | 6,316 |
 | Residual vibration after a stop, 2500 mm/s² | 53 to 79 µm | ZV 9 to 21 µm, EI 7 to 16 µm |
 
 The vibration figures are calculated for ideal 45 Hz (X) and 38 Hz (Y) resonances, also with the
@@ -86,15 +128,18 @@ real one 10 % off.
 - The physical steps matched the commanded position exactly in every finished run.
 - Crash detection and power panic were triggered during fast shaped moves: the printer stopped at
   once, the position stayed exact, and power panic took as long as without shaping.
+- Speed mode: a test layer with walls, circles and infill (`test/speed.py`) took 13.4 s instead of
+  22.9 s, also without underruns and with exact positions.
 - Files with very many short segments print 3 to 5 % slower than stock, because the processor has
   less time to plan.
 
 Known limits:
 
+- Whether crash detection gives false alarms at the higher acceleration cannot be simulated.
 - After a detected crash or power failure up to about 1 mm of the line may be missing, as the
   planner is slightly ahead of the motors.
-- About 600 bytes less memory are left for the stack than stock (1,917 instead of 2,527). The
-  tests used at most 770. The SD card, the LCD menus and the MMU were not part of the tests.
+- About 600 bytes less memory are left for the stack than stock (1,876 instead of 2,527). The
+  tests used at most 770. The SD card and the MMU were not part of the tests.
 
 ## Build
 
