@@ -7,7 +7,6 @@
 #include "ultralcd.h"
 #ifdef MOTION_ENGINE
 #include "motion/motion.h" // Calibration > Input shaper, PA
-#include "motion/speed_mode.h"
 #endif
 #include "shaker.h" // Calibration > Shake X / Y (frequency sweep for an external accelerometer)
 #include "lcd_tft.h"
@@ -3425,13 +3424,6 @@ static void lcd_mmu_mode_toggle() {
 #endif //MMU_FORCE_STEALTH_MODE
 
 static void lcd_silent_mode_set() {
-#ifdef MOTION_ENGINE
-	// Normal > Speed > Stealth. Speed uses the drivers like Normal: the change needs no stop
-	if (SilentModeMenu == SILENT_MODE_NORMAL) {
-		speed_mode_select(!speed_mode_selected());
-		if (speed_mode_selected()) return;
-	}
-#endif
 	switch (SilentModeMenu) {
 #ifdef TMC2130
 	case SILENT_MODE_NORMAL: SilentModeMenu = SILENT_MODE_STEALTH; break;
@@ -4183,18 +4175,7 @@ static void SETTINGS_SILENT_MODE()
             }
 			else
             {
-#ifdef MOTION_ENGINE
-                MENU_ITEM_TOGGLE_P(_T(MSG_MODE), speed_mode_selected() ? _T(MSG_SPEED) : _T(MSG_NORMAL), lcd_silent_mode_set);
-                if (speed_mode_selected()) {
-                    char boost[6], accel[6];
-                    snprintf(boost, sizeof(boost), "%u%%", speed_mode_boost());
-                    snprintf(accel, sizeof(accel), "%u", speed_mode_accel());
-                    MENU_ITEM_TOGGLE(PSTR("Speed boost"), boost, speed_mode_next_boost);
-                    MENU_ITEM_TOGGLE(PSTR("Speed accel"), accel, speed_mode_next_accel);
-                }
-#else
                 MENU_ITEM_TOGGLE_P(_T(MSG_MODE), _T(MSG_NORMAL), lcd_silent_mode_set);
-#endif
             }
 #ifndef TMC2209_NORMAL_MODE_SPREADCYCLE // (no crash detection: X/Y in spreadCycle)
             MENU_ITEM_TOGGLE_P(_T(MSG_CRASHDETECT), eeprom_read_byte((uint8_t*)EEPROM_CRASH_DET) ? _T(MSG_ON) : _T(MSG_OFF), crash_mode_switch);

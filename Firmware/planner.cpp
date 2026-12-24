@@ -52,9 +52,6 @@
  */
 
 #include "Marlin.h"
-#ifdef MOTION_ENGINE
-#include "motion/speed_mode.h"
-#endif
 #include "planner.h"
 #include "stepper.h"
 #include "temperature.h"
@@ -953,21 +950,12 @@ Having the real displacement of the head, we can calculate the total movement le
   // Calculate and limit speed in mm/sec for each axis
   float current_speed[4];
   float speed_factor = 1.0; //factor <=1 do decrease speed
-#ifdef MOTION_ENGINE
-  const float speed_accel_factor = speed_mode_accel_factor();
-#endif
   for(int i=0; i < 4; i++)
   {
     current_speed[i] = delta_mm[i] * inverse_second;
-#ifdef MOTION_ENGINE
-    // Speed mode: the limits of this printer instead of those of the file
-    const float max_speed = i <= Y_AXIS && speed_accel_factor > 0.f ? float(NORMAL_MAX_FEEDRATE_XY) : max_feedrate[i];
-#else
-    const float max_speed = max_feedrate[i];
-#endif
-	if(fabs(current_speed[i]) > max_speed)
+	if(fabs(current_speed[i]) > max_feedrate[i])
 	{
-      speed_factor = min(speed_factor, max_speed / fabs(current_speed[i]));
+      speed_factor = min(speed_factor, max_feedrate[i] / fabs(current_speed[i]));
 	}
   }
 
@@ -999,12 +987,7 @@ Having the real displacement of the head, we can calculate the total movement le
   }
   else
   {
-    float accel_mm = block->steps[E_AXIS].wide ? cs.acceleration : cs.travel_acceleration;
-#ifdef MOTION_ENGINE
-    if (speed_accel_factor > 0.f)
-        accel_mm = min(accel_mm * speed_accel_factor, float(NORMAL_MAX_ACCEL_XY));
-#endif
-    accel = ceil(accel_mm * steps_per_mm); // convert to: acceleration steps/sec^2
+    accel = ceil((block->steps[E_AXIS].wide ? cs.acceleration : cs.travel_acceleration) * steps_per_mm); // convert to: acceleration steps/sec^2
 
     #if defined(LIN_ADVANCE) && !defined(MOTION_ENGINE)
     /**
@@ -1054,14 +1037,9 @@ Having the real displacement of the head, we can calculate the total movement le
     // Limit acceleration per axis
     for (uint8_t axis = 0; axis < NUM_AXIS; axis++)
     {
-      uint32_t axis_max = max_acceleration_steps_per_s2[axis];
-#ifdef MOTION_ENGINE
-      if (axis <= Y_AXIS && speed_accel_factor > 0.f)
-          axis_max = min(axis_max * speed_accel_factor, NORMAL_MAX_ACCEL_XY * cs.axis_steps_per_mm[axis]);
-#endif
-      if(block->steps[axis].wide && axis_max < accel)
+      if(block->steps[axis].wide && max_acceleration_steps_per_s2[axis] < accel)
       {
-        const float max_possible = float(axis_max) * float(block->step_event_count.wide) / float(block->steps[axis].wide);
+        const float max_possible = float(max_acceleration_steps_per_s2[axis]) * float(block->step_event_count.wide) / float(block->steps[axis].wide);
         if (max_possible < accel) accel = max_possible;
       }
     }

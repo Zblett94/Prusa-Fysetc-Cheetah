@@ -143,7 +143,6 @@ custom harness) are build options.
 | Print over USB (PrusaSlicer, OctoPrint, M862 checks) | native USB, reports as MK3S |
 | Thermal model, temperature runaway, min/max temp protection | unchanged; "ambient" is the STM32 temperature sensor instead of the EINSy board thermistor |
 | Sensorless homing | TMC2209 StallGuard4, sensitivity in Calibration > Homing sensitivity. X/Y print in spreadCycle (full torque for the MK3.5 speeds) and use stealthChop only while homing, because StallGuard4 works only there. **No crash detection, no belt test.** See [docs/PORTING.md](docs/PORTING.md) |
-| Speed mode | **new**: files sliced for the stock MK3S run faster, up to 300 mm/s and 7000 mm/s². See [docs/SPEED.md](docs/SPEED.md) |
 | Normal / Stealth mode, motor currents (M911-M913), microstepping (M350) | yes, currents converted for the 0.11 Ω sense resistors |
 | IR filament sensor, runout, autoload | yes (digital input) |
 | Fan check, Noctua/alt-fan detection | yes, needs the tach wires (see wiring) |
