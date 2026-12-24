@@ -48,6 +48,8 @@ SECTIONS
     *libm.a:libm_a-kf_cos.o(.text .text*)
     *libm.a:libm_a-sf_atan.o(.text .text* .rodata .rodata*)
     *libm.a:libm_a-ef_atan2.o(.text .text* .rodata .rodata*)
+    /* functions of the firmware marked FLASH0_CODE */
+    *(.flash0_code .flash0_code.*)
     . = ALIGN(4);
   } >FLASH0
 

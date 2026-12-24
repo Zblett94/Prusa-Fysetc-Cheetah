@@ -9,3 +9,4 @@ test/tmcuart/test_tmcuart
 __pycache__/
 *.pyc
 /flash/
+test/motion/test_speed_mode

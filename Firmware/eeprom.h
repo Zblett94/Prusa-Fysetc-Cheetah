@@ -697,7 +697,11 @@ static Sheets * const EEPROM_Sheets_base = (Sheets*)(EEPROM_SHEETS_BASE);
 #define EEPROM_PHASE_CORRECTION (EEPROM_MMU_SETTINGS-EEPROM_PHASE_CORRECTION_SIZE)
 // STM32 port: minimum cruise ratio of the motion engine, percent (0xFF: off, motion/motion.cpp)
 #define EEPROM_MIN_CRUISE (EEPROM_PHASE_CORRECTION-1) // uint8
-#define EEPROM_LAST_ITEM EEPROM_MIN_CRUISE
+// STM32 port: Speed mode (motion/speed_mode.cpp): 1 = on; speed factor / 10 %; acceleration / 100 mm/s^2
+#define EEPROM_SPEED_MODE (EEPROM_MIN_CRUISE-1) // uint8
+#define EEPROM_SPEED_MODE_BOOST (EEPROM_SPEED_MODE-1) // uint8
+#define EEPROM_SPEED_MODE_ACCEL (EEPROM_SPEED_MODE_BOOST-1) // uint8
+#define EEPROM_LAST_ITEM EEPROM_SPEED_MODE_ACCEL
 // !!!!!
 // !!!!! this is end of EEPROM section ... all updates MUST BE inserted before this mark !!!!!
 // !!!!!

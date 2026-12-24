@@ -3,6 +3,7 @@
 #include "../Marlin.h"
 #include "../eeprom.h"
 #include "../planner.h"
+#include "speed_mode.h"
 #include "motion.h"
 #include "motion_core.h"
 
@@ -91,6 +92,7 @@ void motion_config_init() {
     const uint8_t mc = eeprom_read_byte((uint8_t *)EEPROM_MIN_CRUISE);
     motion_set_min_cruise(mc <= 90 ? mc : 0);
     bed_weight = 0.f;
+    speed_mode_init();
     update_active();
 }
 

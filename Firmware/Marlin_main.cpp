@@ -90,6 +90,7 @@
 #include "la10compat.h"
 #ifdef MOTION_ENGINE
 #include "motion/motion.h"
+#include "motion/speed_mode.h"
 #include "shaker.h"
 #endif
 #endif
@@ -2624,6 +2625,9 @@ static void gcode_G28(bool home_x_axis, long home_x_value, bool home_y_axis, lon
 	// Flag for the display update routine and to disable the print cancelation during homing.
 	st_synchronize();
 	homing_flag = true;
+#ifdef MOTION_ENGINE
+	speed_mode_reset();
+#endif
 
 #if 0
 	SERIAL_ECHOPGM("G28, initial ");  print_world_coordinates();
@@ -2830,6 +2834,9 @@ static void gcode_G28(bool home_x_axis, bool home_y_axis, bool home_z_axis)
 
 
 // G80 - Automatic mesh bed leveling
+#ifdef FLASH0_CODE_SECTION
+__attribute__((noinline, section(".flash0_code"))) // Cheetah: free room in flash sector 0
+#endif
 static void gcode_G80()
 {
     constexpr float XY_AXIS_FEEDRATE = (homing_feedrate[X_AXIS] * 3) / 60;
@@ -6663,6 +6670,9 @@ void process_commands()
         if (code_seen('B')) //backup current speed factor
         {
             saved_feedmultiply_mm = feedmultiply;
+#ifdef MOTION_ENGINE
+            speed_mode_hold(true); // MMU tool change of PrusaSlicer: starts with M220 B, ends with M220 R
+#endif
             codesWereSeen = true;
         }
         if (code_seen('S'))
@@ -6673,6 +6683,9 @@ void process_commands()
         if (code_seen('R')) //restore previous feedmultiply
         {
             feedmultiply = saved_feedmultiply_mm;
+#ifdef MOTION_ENGINE
+            speed_mode_hold(false);
+#endif
             codesWereSeen = true;
         }
         if (!codesWereSeen)
@@ -7801,6 +7814,13 @@ void process_commands()
         gcode_M971();
         break;
 #endif
+    /*!
+    ### M976 - Speed mode (STM32 port)
+    `M976 [S<0|1>] [P<percent>] [A<mm/s^2>]`, see docs/SPEED.md.
+    */
+    case 976:
+        gcode_M976();
+        break;
     /*!
     ### M975 - Shake an axis (STM32 port)
     `M975 X|Y [S<start Hz>] [E<end Hz>] [I<step Hz>]`: frequency sweep for an external
@@ -9094,10 +9114,18 @@ void prepare_move(uint16_t start_segment_idx)
       plan_buffer_line_destinationXYZE(feedrate/60);
   }
   else {
-#ifdef MESH_BED_LEVELING
-    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], feedrate*feedmultiply*(1./(60.f*100.f)), start_segment_idx);
+#ifdef MOTION_ENGINE
+    const float speed = speed_mode_begin(hypotf(destination[X_AXIS] - current_position[X_AXIS], destination[Y_AXIS] - current_position[Y_AXIS]));
 #else
-     plan_buffer_line_destinationXYZE(feedrate*feedmultiply*(1./(60.f*100.f)));
+    constexpr float speed = 1.f;
+#endif
+#ifdef MESH_BED_LEVELING
+    mesh_plan_buffer_line(destination[X_AXIS], destination[Y_AXIS], destination[Z_AXIS], destination[E_AXIS], speed*feedrate*feedmultiply*(1./(60.f*100.f)), start_segment_idx);
+#else
+     plan_buffer_line_destinationXYZE(speed*feedrate*feedmultiply*(1./(60.f*100.f)));
+#endif
+#ifdef MOTION_ENGINE
+    speed_mode_end();
 #endif
   }
 
@@ -9106,8 +9134,23 @@ void prepare_move(uint16_t start_segment_idx)
 
 void prepare_arc_move(bool isclockwise, uint16_t start_segment_idx) {
     float r = hypot(offset[X_AXIS], offset[Y_AXIS]); // Compute arc radius for mc_arc
+#ifdef MOTION_ENGINE
+    // angle as in mc_arc(): counterclockwise, 0 is a full circle
+    const float ex = destination[X_AXIS] - current_position[X_AXIS] - offset[X_AXIS];
+    const float ey = destination[Y_AXIS] - current_position[Y_AXIS] - offset[Y_AXIS];
+    float angle = atan2f(-offset[X_AXIS] * ey + offset[Y_AXIS] * ex, -offset[X_AXIS] * ex - offset[Y_AXIS] * ey);
+    if (angle < 0) angle += 2 * M_PI;
+    if (isclockwise) angle = 2 * M_PI - angle;
+    if (angle == 0) angle = 2 * M_PI;
+    const float speed = speed_mode_begin(r * angle);
+#else
+    constexpr float speed = 1.f;
+#endif
     // Trace the arc
-    mc_arc(current_position, destination, offset, (feedrate * feedmultiply) * (1.f / 6000.f), r, isclockwise, start_segment_idx);
+    mc_arc(current_position, destination, offset, speed * (feedrate * feedmultiply) * (1.f / 6000.f), r, isclockwise, start_segment_idx);
+#ifdef MOTION_ENGINE
+    speed_mode_end();
+#endif
     // As far as the parser is concerned, the position is now == target. In reality the
     // motion control system might still be processing the action and the real tool position
     // in any intermediate location.
