@@ -11,7 +11,7 @@ index 609c575..9b248f0 100644
      stopwatch.cpp
      strtod.c
 diff --git a/Firmware/ConfigurationStore.cpp b/Firmware/ConfigurationStore.cpp
-index 5826b0a..3bbde95 100644
+index 5826b0a..0b3ef13 100644
 --- a/Firmware/ConfigurationStore.cpp
 +++ b/Firmware/ConfigurationStore.cpp
 @@ -4,6 +4,7 @@
@@ -32,18 +32,38 @@ index 5826b0a..3bbde95 100644
  #ifdef THERMAL_MODEL
    thermal_model_save_settings();
  #endif
-@@ -192,6 +196,9 @@ void Config_StoreSettings()
- //! @retval false Failed. Default settings has been retrieved, because of version mismatch
- bool Config_RetrieveSettings()
- {
+@@ -245,12 +249,19 @@ bool Config_RetrieveSettings()
+     thermal_model_load_settings();
+ #endif
+ 
 +#ifdef INPUT_SHAPER
-+    shaper::load();
++        shaper::load();
 +#endif
-     eeprom_read_block(reinterpret_cast<uint8_t*>(cs.version), reinterpret_cast<uint8_t*>(EEPROM_M500_base->version), sizeof(cs.version));
-     //  SERIAL_ECHOLN("Version: [" << ver << "] Stored version: [" << cs.version << "]");
-     if (strncmp_P(cs.version, default_conf.version, sizeof(EEPROM_VERSION)) == 0)  // version number match
++
+         SERIAL_ECHO_START;
+         SERIAL_ECHOLNPGM("Stored settings retrieved");
+     }
+     else
+     {
+         Config_ResetDefault();
++#ifdef INPUT_SHAPER
++        shaper::load(); // stored independently of the other settings
++#endif
+         //Return false to inform user that eeprom version was changed and firmware is using default hardcoded settings now.
+         //In case that storing to eeprom was not used yet, do not inform user that hardcoded settings are used.
+         if (eeprom_is_initialized_block(EEPROM_M500_base->version, sizeof(EEPROM_M500_base->version))) {
+@@ -264,6 +275,9 @@ bool Config_RetrieveSettings()
+ void Config_ResetDefault()
+ {
+     memcpy_P(&cs,&default_conf, sizeof(cs));
++#ifdef INPUT_SHAPER
++    shaper::set_defaults();
++#endif
+ 
+   // steps per sq second need to be updated to agree with the units per sq second
+     reset_acceleration_rates();
 diff --git a/Firmware/Marlin_main.cpp b/Firmware/Marlin_main.cpp
-index 2009923..4e4ee77 100644
+index 2009923..9de209d 100644
 --- a/Firmware/Marlin_main.cpp
 +++ b/Firmware/Marlin_main.cpp
 @@ -63,6 +63,7 @@
@@ -54,7 +74,7 @@ index 2009923..4e4ee77 100644
  #include "temperature.h"
  #include "fancheck.h"
  #include "motion_control.h"
-@@ -1882,6 +1883,47 @@ static void clean_up_after_endstop_move(int original_feedmultiply) {
+@@ -1882,6 +1883,54 @@ static void clean_up_after_endstop_move(int original_feedmultiply) {
      previous_millis_cmd.start();
  }
  
@@ -71,8 +91,11 @@ index 2009923..4e4ee77 100644
 +            continue;
 +        if (code_seen('F')) {
 +            const float f = code_value();
-+            if (f == 0 || (f >= 10 && f <= 200)) c[i].frequency = f * 10 + 0.5f;
-+            else ok = false;
++            if (f == 0) c[i].type = OFF;
++            else if (f >= 10 && f <= 200) {
++                c[i].frequency = f * 10 + 0.5f;
++                if (c[i].type == OFF) c[i].type = MZV;
++            } else ok = false;
 +            change = true;
 +        }
 +        if (code_seen('D')) {
@@ -81,9 +104,10 @@ index 2009923..4e4ee77 100644
 +            else ok = false;
 +            change = true;
 +        }
-+        if (code_seen('T')) {
++        if (code_seen('T') && !(code_seen('F') && code_value() == 0)) {
++            code_seen('T');
 +            const uint8_t t = code_value_uint8();
-+            if (t < TYPE_COUNT) c[i].type = t;
++            if (t < OFF) c[i].type = t;
 +            else ok = false;
 +            change = true;
 +        }
@@ -94,7 +118,10 @@ index 2009923..4e4ee77 100644
 +            SERIAL_ECHOLNPGM("M593: value out of range or frequency too low for this type");
 +    }
 +    for (uint8_t i = 0; i < 2; ++i)
-+        printf_P(PSTR("M593 %c F%.1f D%.3f T%u\n"), 'X' + i, (double)(config[i].frequency * 0.1f), (double)(config[i].damping / 256.f), config[i].type);
++        if (config[i].type == OFF)
++            printf_P(PSTR("M593 %c F0\n"), 'X' + i);
++        else
++            printf_P(PSTR("M593 %c F%.1f D%.2f T%u\n"), 'X' + i, (double)(config[i].frequency * 0.1f), (double)(config[i].damping / 256.f), config[i].type);
 +    printf_P(PSTR("Shaping %S, underruns: %u\n"), !enabled() ? PSTR("off") : st_shaper_ready() ? PSTR("on") : PSTR("waits for G28 and G80"), shaper_underruns);
 +}
 +#endif // INPUT_SHAPER
@@ -102,7 +129,7 @@ index 2009923..4e4ee77 100644
  #ifdef LIN_ADVANCE
     /**
      * M900: Set and/or Get advance K factor
-@@ -6946,6 +6988,25 @@ void process_commands()
+@@ -6946,6 +6995,25 @@ void process_commands()
          }
      } break;
  
@@ -116,7 +143,7 @@ index 2009923..4e4ee77 100644
 +
 +    #### Parameters
 +    - `X`, `Y` - Axis to set, both if none is given
-+    - `F` - Resonance frequency in Hz, 0 = off
++    - `F` - Resonance frequency in Hz, 0 = off (the frequency is kept)
 +    - `D` - Damping ratio, 0 to 0.5
 +    - `T` - Type: 0 = ZV, 1 = ZVD, 2 = MZV, 3 = EI
 +    */
@@ -145,10 +172,10 @@ index 6e65716..e9da335 100644
  // !!!!!
 diff --git a/Firmware/input_shaper.cpp b/Firmware/input_shaper.cpp
 new file mode 100644
-index 0000000..9d1d4b2
+index 0000000..9518892
 --- /dev/null
 +++ b/Firmware/input_shaper.cpp
-@@ -0,0 +1,427 @@
+@@ -0,0 +1,434 @@
 +//! @file
 +#include "input_shaper.h"
 +#include "Marlin.h"
@@ -206,10 +233,10 @@ index 0000000..9d1d4b2
 +    p.count = 1;
 +    p.weight[0] = 1;
 +    p.time[0] = 0;
-+    if (!c.frequency)
-+        return true;
-+    if (c.type >= TYPE_COUNT || c.damping > 128)
++    if (c.type >= TYPE_COUNT || c.damping > 128 || c.frequency < FREQUENCY_MIN || c.frequency > FREQUENCY_MAX)
 +        return false;
++    if (c.type == OFF)
++        return true;
 +    const float zeta = c.damping * (1.f / 256);
 +    const float df = sqrt(1 - zeta * zeta);
 +    const float period = 1e7f / 1024 / (c.frequency * df);
@@ -299,7 +326,16 @@ index 0000000..9d1d4b2
 +}
 +
 +bool enabled() {
-+    return config[0].frequency || config[1].frequency;
++    return config[0].type != OFF || config[1].type != OFF;
++}
++
++void set_defaults() {
++    if (blocks_queued() || shaped_motion)
++        st_synchronize();
++    // MK3.5: MZV, 50.7 Hz and 40.6 Hz, damping 0.1
++    static constexpr AxisConfig x = { MZV, 26, 507 };
++    static constexpr AxisConfig y = { MZV, 26, 406 };
++    set(x, y);
 +}
 +
 +void load() {
@@ -307,10 +343,8 @@ index 0000000..9d1d4b2
 +        st_synchronize();
 +    AxisConfig c[2];
 +    eeprom_read_block(c, (const void *)EEPROM_INPUT_SHAPER, sizeof(c));
-+    if (c[0].type >= TYPE_COUNT || c[1].type >= TYPE_COUNT || !set(c[0], c[1])) {
-+        memset(c, 0, sizeof(c));
-+        set(c[0], c[1]);
-+    }
++    if (!set(c[0], c[1])) // nothing stored yet
++        set_defaults();
 +}
 +
 +void save() {
@@ -578,10 +612,10 @@ index 0000000..9d1d4b2
 +#endif // INPUT_SHAPER
 diff --git a/Firmware/input_shaper.h b/Firmware/input_shaper.h
 new file mode 100644
-index 0000000..0612fd2
+index 0000000..ed84605
 --- /dev/null
 +++ b/Firmware/input_shaper.h
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,58 @@
 +//! @file
 +//! Input shaper for X and Y (M593) on the 8-bit boards.
 +//!
@@ -602,13 +636,16 @@ index 0000000..0612fd2
 +constexpr uint8_t RING = 32;                    //!< slots kept, limits the length of the shaper
 +constexpr uint8_t TAPS = 6;
 +
-+enum Type : uint8_t { ZV, ZVD, MZV, EI, TYPE_COUNT };
++enum Type : uint8_t { ZV, ZVD, MZV, EI, OFF, TYPE_COUNT };
 +
 +struct AxisConfig {
 +    uint8_t type;
 +    uint8_t damping;    //!< 1/256
-+    uint16_t frequency; //!< 0.1 Hz, 0 = off
++    uint16_t frequency; //!< 0.1 Hz, kept while the type is OFF
 +};
++
++constexpr uint16_t FREQUENCY_MIN = 100;
++constexpr uint16_t FREQUENCY_MAX = 2000;
 +
 +//! Steps of one slot, time in 1/16 timer ticks
 +struct Slot {
@@ -624,7 +661,8 @@ index 0000000..0612fd2
 +//! false: the shaper would be too long (frequency too low) or a value is invalid, nothing changed
 +bool set(const AxisConfig &x, const AxisConfig &y);
 +bool enabled();
-+void load(); //!< from EEPROM
++void set_defaults(); //!< those of the MK3.5
++void load();         //!< from EEPROM
 +void save();
 +
 +void start(int16_t adv_steps); //!< from standstill, before the first gen()
@@ -1038,8 +1076,143 @@ index c5c7cb6..1084cf9 100644
  #if defined(DIGIPOTSS_PIN) && DIGIPOTSS_PIN > -1
  void digitalPotWrite(int address, int value);
  #endif //defined(DIGIPOTSS_PIN) && DIGIPOTSS_PIN > -1
+diff --git a/Firmware/ultralcd.cpp b/Firmware/ultralcd.cpp
+index f9a2b4f..1eb20d3 100644
+--- a/Firmware/ultralcd.cpp
++++ b/Firmware/ultralcd.cpp
+@@ -46,6 +46,7 @@
+ #include "Prusa_farm.h"
+ 
+ #include "power_panic.h"
++#include "input_shaper.h"
+ 
+ static void lcd_sd_updir();
+ static void lcd_mesh_bed_leveling_settings();
+@@ -4521,6 +4522,112 @@ static void lcd_settings_linearity_correction_menu_save() {
+ }
+ #endif //TMC2130
+ 
++#ifdef INPUT_SHAPER
++//------------------------------------------------------------------------------
++// Calibration > Input shaper. Changes are stored at once.
++//------------------------------------------------------------------------------
++static bool lcd_shaper_set(uint8_t axis, const shaper::AxisConfig &c)
++{
++    if (printer_active()) return false;
++    st_synchronize();
++    if (!(axis ? shaper::set(shaper::config[0], c) : shaper::set(c, shaper::config[1]))) return false;
++    shaper::save();
++    return true;
++}
++
++//! next type: ZV, ZVD, MZV, EI, off
++static void lcd_shaper_next_type(uint8_t axis)
++{
++    shaper::AxisConfig c = shaper::config[axis];
++    for (uint8_t i = 1; i < shaper::TYPE_COUNT; ++i) { // skips types which need a higher frequency
++        c.type = (c.type + 1) % shaper::TYPE_COUNT;
++        if (lcd_shaper_set(axis, c)) return;
++    }
++}
++
++static void lcd_shaper_edit_frequency(uint8_t axis)
++{
++    struct data_t { uint16_t value; };
++    static_assert(sizeof(menu_data) >= sizeof(data_t), "data_t doesn't fit into menu_data");
++    data_t *md = (data_t*)&(menu_data[0]);
++    if (!md->value) {
++        md->value = shaper::config[axis].frequency;
++        lcd_encoder = 0;
++        lcd_draw_update = 1;
++    }
++    if (lcd_encoder) {
++        int16_t d = lcd_encoder;
++        lcd_encoder = 0;
++        if (abs(d) > 1) d *= 5; // turned fast
++        md->value = constrain((int16_t)md->value + d, (int16_t)shaper::FREQUENCY_MIN, (int16_t)shaper::FREQUENCY_MAX);
++        lcd_draw_update = 1;
++    }
++    if (lcd_draw_update) {
++        lcd_set_cursor(0, 1);
++        lcd_printf_P(PSTR(" %c frequency:%3u.%uHz"), 'X' + axis, md->value / 10, md->value % 10);
++    }
++    if (lcd_clicked()) {
++        shaper::AxisConfig c = shaper::config[axis];
++        c.frequency = md->value;
++        const bool ok = c.frequency == shaper::config[axis].frequency || lcd_shaper_set(axis, c);
++        menu_back();
++        if (!ok) lcd_show_fullscreen_message_and_wait_P(PSTR("Frequency too low for this shaper type."));
++    }
++}
++
++static void lcd_shaper_x_type() { lcd_shaper_next_type(X_AXIS); }
++static void lcd_shaper_y_type() { lcd_shaper_next_type(Y_AXIS); }
++static void lcd_shaper_x_freq() { lcd_shaper_edit_frequency(X_AXIS); }
++static void lcd_shaper_y_freq() { lcd_shaper_edit_frequency(Y_AXIS); }
++
++static void lcd_shaper_defaults()
++{
++    if (printer_active()) return;
++    shaper::set_defaults();
++    shaper::save();
++}
++
++static const char *lcd_shaper_type_name(uint8_t axis)
++{
++    switch (shaper::config[axis].type) {
++    case shaper::ZV: return PSTR("ZV");
++    case shaper::ZVD: return PSTR("ZVD");
++    case shaper::MZV: return PSTR("MZV");
++    case shaper::EI: return PSTR("EI");
++    default: return _T(MSG_OFF);
++    }
++}
++
++static void menu_item_shaper_frequency(uint8_t axis, menu_func_t edit)
++{
++    if (menu_item == menu_line) {
++        if (lcd_draw_update) {
++            const uint16_t f = shaper::config[axis].frequency;
++            lcd_set_cursor(0, menu_row);
++            lcd_printf_P(PSTR("%c%c freq.   %4u.%uHz "), lcd_encoder == menu_item ? '>' : ' ', 'X' + axis, f / 10, f % 10);
++        }
++        if (menu_clicked && (lcd_encoder == menu_item)) {
++            menu_submenu(edit);
++            menu_item_ret();
++            return;
++        }
++    }
++    menu_item++;
++}
++
++static void lcd_shaper_menu()
++{
++    MENU_BEGIN();
++    MENU_ITEM_BACK_P(_T(MSG_CALIBRATION));
++    MENU_ITEM_TOGGLE_P(PSTR("X shaper"), lcd_shaper_type_name(X_AXIS), lcd_shaper_x_type);
++    menu_item_shaper_frequency(X_AXIS, lcd_shaper_x_freq);
++    MENU_ITEM_TOGGLE_P(PSTR("Y shaper"), lcd_shaper_type_name(Y_AXIS), lcd_shaper_y_type);
++    menu_item_shaper_frequency(Y_AXIS, lcd_shaper_y_freq);
++    MENU_ITEM_FUNCTION_P(PSTR("Shaper defaults"), lcd_shaper_defaults);
++    MENU_END();
++}
++#endif // INPUT_SHAPER
++
+ static void lcd_calibration_menu()
+ {
+     MENU_BEGIN();
+@@ -4544,6 +4651,9 @@ static void lcd_calibration_menu()
+ 
+     MENU_ITEM_SUBMENU_P(_T(MSG_BED_CORRECTION_MENU), lcd_adjust_bed);
+     MENU_ITEM_SUBMENU_P(_T(MSG_PID_EXTRUDER), pid_extruder);
++#ifdef INPUT_SHAPER
++    if (!printer_active()) MENU_ITEM_SUBMENU_P(PSTR("Input shaper"), lcd_shaper_menu);
++#endif
+ #ifndef TMC2130
+     MENU_ITEM_SUBMENU_P(_T(MSG_SHOW_END_STOPS), menu_show_end_stops);
+ #endif
 diff --git a/Firmware/variants/MK3S.h b/Firmware/variants/MK3S.h
-index 32ca987..33ad0c7 100644
+index 32ca987..73b7752 100644
 --- a/Firmware/variants/MK3S.h
 +++ b/Firmware/variants/MK3S.h
 @@ -110,8 +110,11 @@
@@ -1051,7 +1224,7 @@ index 32ca987..33ad0c7 100644
 +#define NORMAL_MAX_ACCEL_XY     4000ul  // max acceleration in normal mode in mm/s^2
 +#define NORMAL_MAX_FEEDRATE_XY   250  // max feedrate in mm/s
 +
-+//Input shaper for X and Y, off until set with M593
++//Input shaper for X and Y, M593 and Calibration > Input shaper
 +#define INPUT_SHAPER
  
  //number of bytes from end of the file to start check
