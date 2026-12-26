@@ -71,9 +71,13 @@ As sliced:
 - everything that would need more **filament flow** than the fastest move of the file so far; PrusaSlicer
   keeps all moves below the maximum of the filament. Flexible filament prints as sliced, files without
   fast infill gain little. Every MMU filament has its own limit,
-- **small layers**: judged by the layer before, a layer is not planned shorter than 15 s,
+- **small layers**: judged by the layer before, a layer is not planned shorter than 10 s,
 - **MMU tool changes** (between `M220 B` and `M220 R`),
 - files which set higher limits than those of the stock MK3S (200 mm/s, 1250 mm/s²).
+
+The remaining time on the LCD is corrected: after the first layer the printer compares the time of the
+slicer (`M73`) with the clock. It needs some minutes to settle; until then the time is too long. OctoPrint
+and the serial output still show the time of the slicer.
 
 With Mode at Speed two more items appear below it. They are stored and may be changed during a print:
 
@@ -117,8 +121,8 @@ ATmega2560 in simavr running the complete firmware:
 
 | | Stock | With shaper |
 |---|---|---|
-| Flash (of 253,952 bytes) | 230,744 | 245,654 |
-| Static RAM (of 8,192 bytes) | 5,665 | 6,316 |
+| Flash (of 253,952 bytes) | 230,744 | 246,462 |
+| Static RAM (of 8,192 bytes) | 5,665 | 6,330 |
 | Residual vibration after a stop, 2500 mm/s² | 53 to 79 µm | ZV 9 to 21 µm, EI 7 to 16 µm |
 
 The vibration figures are calculated for ideal 45 Hz (X) and 38 Hz (Y) resonances, also with the

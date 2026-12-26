@@ -65,7 +65,7 @@ index 5826b0a..0b3ef13 100644
    // steps per sq second need to be updated to agree with the units per sq second
      reset_acceleration_rates();
 diff --git a/Firmware/Marlin_main.cpp b/Firmware/Marlin_main.cpp
-index 2009923..0540146 100644
+index 2009923..229f5dd 100644
 --- a/Firmware/Marlin_main.cpp
 +++ b/Firmware/Marlin_main.cpp
 @@ -63,6 +63,8 @@
@@ -152,7 +152,21 @@ index 2009923..0540146 100644
  
  #if 0
  	SERIAL_ECHOPGM("G28, initial ");  print_world_coordinates();
-@@ -6375,6 +6431,9 @@ void process_commands()
+@@ -5188,7 +5244,12 @@ void process_commands()
+     case 73: //M73 show percent done, time remaining and time to change/pause
+     {
+         if(code_seen('P')) print_percent_done_normal = code_value_uint8();
+-        if(code_seen('R')) print_time_remaining_normal = code_value();
++        if(code_seen('R')) {
++            print_time_remaining_normal = code_value();
++#ifdef SPEED_MODE
++            speed_mode_progress(print_time_remaining_normal);
++#endif
++        }
+         if(code_seen('Q')) print_percent_done_silent = code_value_uint8();
+         if(code_seen('S')) print_time_remaining_silent = code_value();
+         if(code_seen('C')){
+@@ -6375,6 +6436,9 @@ void process_commands()
          if (code_seen('B')) //backup current speed factor
          {
              saved_feedmultiply_mm = feedmultiply;
@@ -162,7 +176,7 @@ index 2009923..0540146 100644
              codesWereSeen = true;
          }
          if (code_seen('S'))
-@@ -6385,6 +6444,9 @@ void process_commands()
+@@ -6385,6 +6449,9 @@ void process_commands()
          if (code_seen('R')) //restore previous feedmultiply
          {
              feedmultiply = saved_feedmultiply_mm;
@@ -172,7 +186,7 @@ index 2009923..0540146 100644
              codesWereSeen = true;
          }
          if (!codesWereSeen)
-@@ -6946,6 +7008,35 @@ void process_commands()
+@@ -6946,6 +7013,35 @@ void process_commands()
          }
      } break;
  
@@ -208,7 +222,7 @@ index 2009923..0540146 100644
      #ifdef FILAMENTCHANGEENABLE
  
      /*!
-@@ -8722,10 +8813,18 @@ void prepare_move(uint16_t start_segment_idx)
+@@ -8722,10 +8818,18 @@ void prepare_move(uint16_t start_segment_idx)
        plan_buffer_line_destinationXYZE(feedrate/60);
    }
    else {
@@ -229,7 +243,7 @@ index 2009923..0540146 100644
  #endif
    }
  
-@@ -8734,8 +8833,23 @@ void prepare_move(uint16_t start_segment_idx)
+@@ -8734,8 +8838,23 @@ void prepare_move(uint16_t start_segment_idx)
  
  void prepare_arc_move(bool isclockwise, uint16_t start_segment_idx) {
      float r = hypot(offset[X_AXIS], offset[Y_AXIS]); // Compute arc radius for mc_arc
@@ -889,10 +903,10 @@ index 55c790c..553e301 100644
      disable_x();
 diff --git a/Firmware/speed_mode.cpp b/Firmware/speed_mode.cpp
 new file mode 100644
-index 0000000..586deed
+index 0000000..cda3acb
 --- /dev/null
 +++ b/Firmware/speed_mode.cpp
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,118 @@
 +#include "Marlin.h"
 +#ifdef SPEED_MODE
 +#include "speed_mode.h"
@@ -912,6 +926,7 @@ index 0000000..586deed
 +constexpr uint16_t ACCEL_MIN = 2000, ACCEL_MAX = NORMAL_MAX_ACCEL_XY, ACCEL_STEP = 500;
 +
 +speed_mode::Core core;
++speed_mode::Eta eta;
 +bool selected;
 +uint16_t boost = BOOST_DEFAULT;
 +uint16_t accel = ACCEL_MAX;
@@ -921,6 +936,8 @@ index 0000000..586deed
 +    return cs.max_acceleration_mm_per_s2_normal[X_AXIS] <= STOCK_ACCEL && cs.max_acceleration_mm_per_s2_normal[Y_AXIS] <= STOCK_ACCEL
 +        && cs.max_feedrate_normal[X_AXIS] <= STOCK_FEEDRATE && cs.max_feedrate_normal[Y_AXIS] <= STOCK_FEEDRATE;
 +}
++
++bool active() { return selected && tmc2130_mode == TMC2130_MODE_NORMAL && stock_file(); }
 +
 +uint8_t tool() { return MMU2::mmu2.Enabled() ? MMU2::mmu2.get_current_tool() : 0; }
 +
@@ -954,6 +971,7 @@ index 0000000..586deed
 +        const bool held = core.on_hold();
 +        core.reset();
 +        core.hold(held);
++        eta.reset();
 +    }
 +    selected = on;
 +    eeprom_update_byte((uint8_t *)EEPROM_SPEED_MODE, on);
@@ -964,8 +982,15 @@ index 0000000..586deed
 +uint16_t speed_mode_accel() { return accel; }
 +void speed_mode_next_accel() { set_accel(accel >= ACCEL_MAX ? ACCEL_MIN : accel / ACCEL_STEP * ACCEL_STEP + ACCEL_STEP); }
 +
-+void speed_mode_reset() { core.reset(); }
++void speed_mode_reset() { core.reset(); eta.reset(); }
 +void speed_mode_hold(bool on) { core.hold(on); }
++
++void speed_mode_progress(uint16_t left) {
++    if (active() && !core.first_layer()) eta.progress(left, _millis() / 1000, feedmultiply);
++    else eta.skip();
++}
++
++uint16_t speed_mode_remaining(uint16_t minutes) { return active() ? eta.scale(minutes) : minutes; }
 +
 +float speed_mode_begin(float length) {
 +    accel_factor = 0;
@@ -1002,10 +1027,10 @@ index 0000000..586deed
 +#endif // SPEED_MODE
 diff --git a/Firmware/speed_mode.h b/Firmware/speed_mode.h
 new file mode 100644
-index 0000000..97e2503
+index 0000000..21fa1e2
 --- /dev/null
 +++ b/Firmware/speed_mode.h
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,24 @@
 +//! @file
 +//! Speed mode (Settings > Mode). Files sliced with the standard MK3S profiles run
 +//! faster, up to the limits of this printer.
@@ -1027,13 +1052,15 @@ index 0000000..97e2503
 +void speed_mode_end();
 +//! Current move: factor of the acceleration, 0 = not a fast move
 +float speed_mode_accel_factor();
++void speed_mode_progress(uint16_t left);           //!< M73 R, minutes
++uint16_t speed_mode_remaining(uint16_t minutes);  //!< time of the slicer -> time at the higher speed
 +void gcode_M976();
 diff --git a/Firmware/speed_mode_core.cpp b/Firmware/speed_mode_core.cpp
 new file mode 100644
-index 0000000..e9f8de9
+index 0000000..7488c63
 --- /dev/null
 +++ b/Firmware/speed_mode_core.cpp
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,53 @@
 +#include "speed_mode_core.h"
 +#include <math.h>
 +
@@ -1070,13 +1097,29 @@ index 0000000..e9f8de9
 +    return fmaxf(f, 1.f);
 +}
 +
++void Eta::progress(uint16_t left, uint32_t now, uint16_t feedrate) {
++    if (left == minutes) return;
++    if (minutes != 0xffff && left < minutes) {
++        const float s = (minutes - left) * 60.f;
++        const float r = (now - since) * (feedrate * 0.01f);
++        slicer += s;
++        real += fminf(r, s * 1.25f); // waiting for the user does not count
++        if (slicer > 3600.f) {       // the last part of the print tells most
++            slicer *= 0.5f;
++            real *= 0.5f;
++        }
++    }
++    minutes = left;
++    since = now;
++}
++
 +} // namespace speed_mode
 diff --git a/Firmware/speed_mode_core.h b/Firmware/speed_mode_core.h
 new file mode 100644
-index 0000000..a5d8ccd
+index 0000000..f57a5a6
 --- /dev/null
 +++ b/Firmware/speed_mode_core.h
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,64 @@
 +//! @file
 +//! Speed mode: how much faster a move of a G-code sliced for the stock MK3S may run.
 +//! No dependency on the rest of the firmware.
@@ -1087,7 +1130,7 @@ index 0000000..a5d8ccd
 +
 +constexpr uint8_t tools = 5;
 +constexpr float first_layer_max_z = 0.36f; //!< mm, moves up to here are the first layer
-+constexpr float min_layer_time = 15.f;     //!< s, cooling: layers are not made shorter than this
++constexpr float min_layer_time = 10.f;     //!< s, cooling: layers are not made shorter than this
 +constexpr float min_learn_length = 2.f;    //!< mm, shorter moves are too coarsely rounded to tell the flow
 +
 +struct Move {
@@ -1110,6 +1153,7 @@ index 0000000..a5d8ccd
 +    float max_flow(uint8_t tool) const { return flow[tool < tools ? tool : 0]; } //!< mm of filament per s
 +    float layer_factor() const { return layer_boost; }
 +    bool on_hold() const { return held; }
++    bool first_layer() const { return layer_z <= first_layer_max_z; }
 +
 +private:
 +    float flow[tools] = {};
@@ -1117,6 +1161,26 @@ index 0000000..a5d8ccd
 +    float layer_time = 0;    //!< s, at the speeds of the G-code, without acceleration (as the slicer counts)
 +    float layer_boost = 1;   //!< limit from the duration of the previous layer
 +    bool held = false;
++};
++
++//! Remaining time: the slicer does not know about the Speed mode. Compares its estimate with the clock.
++class Eta {
++public:
++    void reset() { *this = Eta(); }
++    void skip() { minutes = 0xffff; }           //!< the time until the next progress() does not count
++    //! New remaining time of the slicer
++    //! @param left minutes
++    //! @param now s, print time
++    //! @param feedrate percent (M220), the display takes it into account on its own
++    void progress(uint16_t left, uint32_t now, uint16_t feedrate);
++    uint16_t scale(uint16_t left) const { return left * (real / slicer) + 0.5f; }
++
++private:
++    // starts as sliced, after some minutes the measured ratio prevails
++    float slicer = 120;         //!< s
++    float real = 120;           //!< s
++    uint32_t since = 0;         //!< s
++    uint16_t minutes = 0xffff;
 +};
 +
 +} // namespace speed_mode
@@ -1481,7 +1545,7 @@ index c5c7cb6..1084cf9 100644
  void digitalPotWrite(int address, int value);
  #endif //defined(DIGIPOTSS_PIN) && DIGIPOTSS_PIN > -1
 diff --git a/Firmware/ultralcd.cpp b/Firmware/ultralcd.cpp
-index f9a2b4f..a93dced 100644
+index f9a2b4f..d46be2f 100644
 --- a/Firmware/ultralcd.cpp
 +++ b/Firmware/ultralcd.cpp
 @@ -46,6 +46,8 @@
@@ -1493,7 +1557,18 @@ index f9a2b4f..a93dced 100644
  
  static void lcd_sd_updir();
  static void lcd_mesh_bed_leveling_settings();
-@@ -3404,6 +3406,13 @@ static void lcd_mmu_mode_toggle() {
+@@ -466,6 +468,10 @@ void lcdui_print_time(void)
+             if (print_time_to_change_normal != PRINT_TIME_REMAINING_INIT)
+                 print_tc = print_time_to_change_normal;
+ //#endif //CLOCK_INTERVAL_TIME
++#ifdef SPEED_MODE
++            if (print_tr != PRINT_TIME_REMAINING_INIT) print_tr = speed_mode_remaining(print_tr);
++            if (print_tc != PRINT_TIME_REMAINING_INIT) print_tc = speed_mode_remaining(print_tc);
++#endif
+ #ifdef TMC2130
+         }
+ #endif //TMC2130
+@@ -3404,6 +3410,13 @@ static void lcd_mmu_mode_toggle() {
  #endif //MMU_FORCE_STEALTH_MODE
  
  static void lcd_silent_mode_set() {
@@ -1507,7 +1582,7 @@ index f9a2b4f..a93dced 100644
  	switch (SilentModeMenu) {
  #ifdef TMC2130
  	case SILENT_MODE_NORMAL: SilentModeMenu = SILENT_MODE_STEALTH; break;
-@@ -4153,7 +4162,18 @@ static void SETTINGS_SILENT_MODE()
+@@ -4153,7 +4166,18 @@ static void SETTINGS_SILENT_MODE()
              }
  			else
              {
@@ -1526,7 +1601,7 @@ index f9a2b4f..a93dced 100644
              }
              MENU_ITEM_TOGGLE_P(_T(MSG_CRASHDETECT), eeprom_read_byte((uint8_t*)EEPROM_CRASH_DET) ? _T(MSG_ON) : _T(MSG_OFF), crash_mode_switch);
          }
-@@ -4521,6 +4541,112 @@ static void lcd_settings_linearity_correction_menu_save() {
+@@ -4521,6 +4545,112 @@ static void lcd_settings_linearity_correction_menu_save() {
  }
  #endif //TMC2130
  
@@ -1639,7 +1714,7 @@ index f9a2b4f..a93dced 100644
  static void lcd_calibration_menu()
  {
      MENU_BEGIN();
-@@ -4544,6 +4670,9 @@ static void lcd_calibration_menu()
+@@ -4544,6 +4674,9 @@ static void lcd_calibration_menu()
  
      MENU_ITEM_SUBMENU_P(_T(MSG_BED_CORRECTION_MENU), lcd_adjust_bed);
      MENU_ITEM_SUBMENU_P(_T(MSG_PID_EXTRUDER), pid_extruder);
