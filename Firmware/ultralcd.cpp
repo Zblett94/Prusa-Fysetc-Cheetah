@@ -3822,7 +3822,7 @@ void prompt_steel_sheet_on_bed(bool wantedState) {
 //! WizState::Run           | Main entry point
 //! WizState::RepeatLay1Cal | Entry point after passing 1st layer calibration
 //! WizState::LoadFilHot    | Entry point after temporarily left for preheat before load filament
-void lcd_wizard(WizState state)
+FLASH0_CODE void lcd_wizard(WizState state)
 {
     using S = WizState;
 	bool end = false;
@@ -6430,7 +6430,7 @@ static void lcd_selftest_v()
 	(void)lcd_selftest();
 }
 
-bool lcd_selftest()
+FLASH0_CODE bool lcd_selftest()
 {
 	uint8_t _progress = 0;
 	bool _result = true;

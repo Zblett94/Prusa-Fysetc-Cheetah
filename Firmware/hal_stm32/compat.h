@@ -24,6 +24,14 @@
 #undef pgm_read_ptr
 #define pgm_read_ptr(addr) (*(void * const *)(addr))
 
+// Cheetah V3: place a large, rarely used function in the free room of flash sector 0
+// (.flash0_code, buildroot/ld/cheetah_v3.ld); no effect on the other boards
+#ifdef FLASH0_CODE_SECTION
+#define FLASH0_CODE __attribute__((noinline, section(".flash0_code")))
+#else
+#define FLASH0_CODE
+#endif
+
 // avr-libc math.h extension
 static inline float square(float x) { return x * x; }
 

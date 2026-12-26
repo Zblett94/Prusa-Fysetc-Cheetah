@@ -3,7 +3,7 @@
  *
  * Flash sectors: 0-3 16 KiB, 4 64 KiB, 5 128 KiB. Sectors 1 and 2
  * (0x08004000..0x0800BFFF) hold the emulated EEPROM (hal_stm32/eeprom_flash.cpp),
- * so the image is split: the vector table and a few library objects fill sector 0,
+ * so the image is split: the vector table, a few library objects and some functions fill sector 0,
  * everything else starts at sector 3.
  * Based on the linker script of the STM32duino / Marlin MARLIN_F446VE variant.
  */
@@ -48,6 +48,8 @@ SECTIONS
     *libm.a:libm_a-kf_cos.o(.text .text*)
     *libm.a:libm_a-sf_atan.o(.text .text* .rodata .rodata*)
     *libm.a:libm_a-ef_atan2.o(.text .text* .rodata .rodata*)
+    /* large, rarely used functions marked with FLASH0_CODE (hal_stm32/compat.h) */
+    *(.flash0_code .flash0_code.*)
     . = ALIGN(4);
   } >FLASH0
 

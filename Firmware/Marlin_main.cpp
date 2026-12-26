@@ -2830,7 +2830,7 @@ static void gcode_G28(bool home_x_axis, bool home_y_axis, bool home_z_axis)
 
 
 // G80 - Automatic mesh bed leveling
-static void gcode_G80()
+FLASH0_CODE static void gcode_G80()
 {
     constexpr float XY_AXIS_FEEDRATE = (homing_feedrate[X_AXIS] * 3) / 60;
     constexpr float Z_LIFT_FEEDRATE = homing_feedrate[Z_AXIS] / 60;

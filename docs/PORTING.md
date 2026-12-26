@@ -227,7 +227,11 @@ The same HAL supports the STM32F446 of the Cheetah V3.0 (`env:MK3S_CHEETAH_V3`,
 | display | color TFT / Ender-3 / MK3S LCD | MK3S LCD on EXP1/EXP2 (HD44780 driver of the Prusa code, unchanged) |
 | free pins | MMU, power panic, fan tachs | only USART1 (PA9/PA10): MMU. No power panic, no fan check |
 
-Flash use: 15.1 of 16 KiB in sector 0, 199 of 208 KiB in sectors 3..5; RAM 52 of 128 KiB.
+Flash use: 15.4 of 16 KiB in sector 0, 200.7 of 208 KiB in sectors 3..5; RAM 52 of 128 KiB.
+Large functions that rarely run (bed probing G80, wizard, selftest) are marked
+`FLASH0_CODE` (`hal_stm32/compat.h`) and fill the free room of sector 0; the compiler
+options that save flash are in `buildroot/scripts/cheetah_size.py`. Both image parts
+belong to the same build: always flash them together.
 
 The emulator test build `env:renode_cheetah` runs on `test/renode/stm32f446.repl`
 (Renode's STM32F4 platform with the timer clocks of the firmware and a model of the
