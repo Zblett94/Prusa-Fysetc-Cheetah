@@ -1121,7 +1121,7 @@ index 0000000..a5d8ccd
 +
 +} // namespace speed_mode
 diff --git a/Firmware/stepper.cpp b/Firmware/stepper.cpp
-index 16fad21..dda5290 100644
+index 16fad21..a0e16aa 100644
 --- a/Firmware/stepper.cpp
 +++ b/Firmware/stepper.cpp
 @@ -39,6 +39,9 @@
@@ -1206,7 +1206,7 @@ index 16fad21..dda5290 100644
  
    if (current_block != NULL)
    {
-@@ -959,6 +1007,241 @@ FORCE_INLINE void isr() {
+@@ -959,6 +1007,244 @@ FORCE_INLINE void isr() {
    //WRITE_NC(LOGIC_ANALYZER_CH0, false);
  }
  
@@ -1378,6 +1378,9 @@ index 16fad21..dda5290 100644
 +  uint16_t sp = SPL + 256 * SPH;
 +  if (sp < SP_min) SP_min = sp;
 +#endif //DEBUG_STACK_MONITOR
++  // The timer restarts at OCR1A. The last period may be shorter than this function takes: without
++  // this it would restart now, and the next step would come up to 1 ms early.
++  OCR1A = 0xffff;
 +  if ((!shaper_playing || shaper_now >= shaper::SLOT_TIME) && !shaper_next_slot())
 +    return;
 +  uint16_t now = shaper_now;
@@ -1448,7 +1451,7 @@ index 16fad21..dda5290 100644
  #ifdef LIN_ADVANCE
  // Timer interrupt for E. e_steps is set in the main routine.
  
-@@ -1288,7 +1571,7 @@ void st_reset_timer()
+@@ -1288,7 +1574,7 @@ void st_reset_timer()
  // Block until all buffered steps are executed
  void st_synchronize()
  {

@@ -117,7 +117,7 @@ ATmega2560 in simavr running the complete firmware:
 
 | | Stock | With shaper |
 |---|---|---|
-| Flash (of 253,952 bytes) | 230,744 | 245,642 |
+| Flash (of 253,952 bytes) | 230,744 | 245,654 |
 | Static RAM (of 8,192 bytes) | 5,665 | 6,316 |
 | Residual vibration after a stop, 2500 mm/s² | 53 to 79 µm | ZV 9 to 21 µm, EI 7 to 16 µm |
 
@@ -128,9 +128,11 @@ real one 10 % off.
 - The physical steps matched the commanded position exactly in every finished run.
 - Crash detection and power panic were triggered during fast shaped moves: the printer stopped at
   once, the position stayed exact, and power panic took as long as without shaping.
-- Speed mode: a test layer with walls, circles and infill (`test/speed.py`) took 13.4 s instead of
-  22.9 s, also without underruns and with exact positions.
-- Files with very many short segments print 3 to 5 % slower than stock, because the processor has
+- Speed mode: a test layer with walls, circles and infill (`test/speed.py`) took 13.8 s instead of
+  23.6 s, also without underruns and with exact positions.
+- Steps are even at low speed (`test/slow.gcode`, `test/jit.py`). Builds up to test3 made a step up to
+  1 ms early, about 25 times per second at 10 mm/s: motors ticked or buzzed. Fixed in test4.
+- Files with very many short segments print about 3 to 7 % slower than stock, because the processor has
   less time to plan.
 
 Known limits:
