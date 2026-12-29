@@ -195,6 +195,13 @@ void thermal_model_log_enable(bool enable);
 #endif
 #endif
 
+// STM32 port: print fan output. FAN_MIRROR_PIN is a second print fan at the same speed.
+#ifdef FAN_MIRROR_PIN
+#define WRITE_FAN(v) do { WRITE(FAN_PIN, v); WRITE(FAN_MIRROR_PIN, v); } while (0)
+#else
+#define WRITE_FAN(v) WRITE(FAN_PIN, v)
+#endif
+
 #ifdef FAN_SOFT_PWM
 extern unsigned char fanSpeedSoftPwm;
 #endif

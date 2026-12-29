@@ -117,6 +117,7 @@ static inline uint32_t adc_channel_pin(uint8_t ch) {
 #define LED_PIN              -1
 
 #define FAN_PIN              PA14   // "FAN0": print fan (fan voltage jumper JP2 on 5V). PA14 = SWCLK: no debugger
+#define FAN_MIRROR_PIN       PA8    // "FAN2": second print fan, same speed as FAN0 (fan voltage jumper JP10: voltage of that fan)
 #define FAN_1_PIN            -1
 #define PS_ON_PIN            -1
 #define KILL_PIN             -1
@@ -156,7 +157,7 @@ static inline uint32_t adc_channel_pin(uint8_t ch) {
 	_SKR_PIN(Y_STEP_PIN), _SKR_PIN(Y_DIR_PIN), _SKR_PIN(Y_ENABLE_PIN), _SKR_PIN(Y_TMC2130_DIAG), \
 	_SKR_PIN(Z_STEP_PIN), _SKR_PIN(Z_DIR_PIN), _SKR_PIN(Z_ENABLE_PIN), _SKR_PIN(Z_MIN_PIN), _SKR_PIN(Z_TMC2130_DIAG), \
 	_SKR_PIN(E0_STEP_PIN), _SKR_PIN(E0_DIR_PIN), _SKR_PIN(E0_ENABLE_PIN), \
-	_SKR_PIN(HEATER_0_PIN), _SKR_PIN(HEATER_BED_PIN), _SKR_PIN(FAN_PIN), _SKR_PIN(EXTRUDER_0_AUTO_FAN_PIN), \
+	_SKR_PIN(HEATER_0_PIN), _SKR_PIN(HEATER_BED_PIN), _SKR_PIN(FAN_PIN), _SKR_PIN(FAN_MIRROR_PIN), _SKR_PIN(EXTRUDER_0_AUTO_FAN_PIN), \
 	_SKR_PIN(PB0), _SKR_PIN(PB1), _SKR_PIN(PC5), \
 	_SKR_PIN(TMC_UART_PIN), _SKR_PIN(PA9), _SKR_PIN(PA10), \
 	_SKR_PIN(PA11), _SKR_PIN(PA12) /* USB */ }

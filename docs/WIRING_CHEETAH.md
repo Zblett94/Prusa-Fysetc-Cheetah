@@ -135,6 +135,7 @@ current.
 | X, Y, Z DIAG (JP3, JP4, JP5, next to X-min/Y-min/Z-min) | **installed** | StallGuard of the TMC2209 to the X/Y/Z-min inputs: sensorless homing, Z calibration (no crash detection: X/Y print in spreadCycle). Leave the X-min/Y-min/Z-min connectors empty |
 | FAN0 voltage (JP2) | **5V** | MK3S print fan (5 V blower) |
 | FAN1 voltage (JP1) | **5V** | MK3S hotend fan (5 V Noctua) |
+| FAN2 voltage (JP10) | **voltage of the fan** | second print fan (optional): 5, 12 or 24 V, set it before the fan is connected |
 | Probe voltage (JP8) | **5V** | P.I.N.D.A. / SuperPINDA |
 | BT0 | **GND** (normal operation) | 3V3 only to flash the firmware, see below |
 
@@ -155,6 +156,7 @@ current.
 | IR filament sensor | FIL-DET (signal, GND); 5 V from the Neopixel header | PA1 | FIL-DET's own power pin is 3.3 V. Put a Schottky diode (BAT85/BAT43) in the signal wire, band toward the sensor (3.3 V pull-up on the board) |
 | Print fan (5 V) | FAN0 | PA14 | JP2 on 5V. The tachometer wire stays unconnected |
 | Hotend fan (5 V) | FAN1 | PA13 | JP1 on 5V. The tachometer wire stays unconnected |
+| Second print fan (optional) | FAN2 | PA8 | runs at the speed of the print fan (M106, LCD). JP10 on the voltage of the fan; prefer a 24 V blower (the 5 V supply feeds the other fans, the LCD and the sensors). + is the pin toward the middle of the board. The tachometer wire stays unconnected |
 | MK3S LCD | EXP1 + EXP2, the two LCD cables | see the pin file | RepRapDiscount layout like the EINSy. Check the orientation: EXP1 pins 1/2 are 5 V/GND |
 | PSU power panic cable | not connected | | not used |
 | MMU3 (under development, untested) | "PI PWR" header P1 ([pinout](pi_header_cheetah.png)), Prusa MMU3 Einsy cable (on the EINSy: brown P3-9 reset, black P3-7 GND, white P3-5 RX2, blue P3-3 TX2, P3-1 5 V empty): blue → pin 9 (PA9, board TX), white → pin 7 (PA10, board RX), black → pin 5 or 10 (GND), brown (reset) not connected, nothing on pins 1 / 3 (DC5V). The schematic names pins 7 / 9 "TXD" / "RXD" for a Raspberry Pi: go by the pin numbers | PA9/PA10 | 115200 Bd. The MMU3 board makes its own 5 V from the 24 V supply. Its TX is 5 V logic: PA10 is 5 V tolerant, no divider needed. No reset wire (the firmware resets the MMU over its protocol). 24 V from the PSU as on the MK3S. The older MMU2S cable differs: +5 V on blue (MMU2S control board rev.03 has no regulator), no GND wire |

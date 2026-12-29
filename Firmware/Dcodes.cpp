@@ -992,7 +992,7 @@ void __attribute__((noinline)) serial_dump_and_reset(dump_crash_reason reason)
     wdt_enable(WDTO_8S);
 
     // ... and heaters
-    WRITE(FAN_PIN, HIGH);
+    WRITE_FAN(HIGH);
     disable_heater();
 
     // this function can also be called from within a corrupted state, so not use

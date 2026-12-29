@@ -748,6 +748,9 @@ void soft_pwm_init()
   #endif
   #if defined(FAN_PIN) && (FAN_PIN > -1)
     SET_OUTPUT(FAN_PIN);
+    #ifdef FAN_MIRROR_PIN
+    SET_OUTPUT(FAN_MIRROR_PIN);
+    #endif
     #ifdef FAST_PWM_FAN
     setPwmFrequency(FAN_PIN, 1); // No prescaling. Pwm frequency = F_CPU/256/8
     #endif
@@ -1179,7 +1182,7 @@ FORCE_INLINE static void soft_pwm_core()
   if ((pwm_count & ((1 << FAN_SOFT_PWM_BITS) - 1)) == 0)
   {
     soft_pwm_fan = fanSpeedSoftPwm / (1 << (8 - FAN_SOFT_PWM_BITS));
-    if(soft_pwm_fan > 0) WRITE(FAN_PIN,1); else WRITE(FAN_PIN,0);
+    if(soft_pwm_fan > 0) WRITE_FAN(1); else WRITE_FAN(0);
   }
 #endif
   if(soft_pwm_0 < pwm_count)
@@ -1191,7 +1194,7 @@ FORCE_INLINE static void soft_pwm_core()
   }
 
 #ifdef FAN_SOFT_PWM
-  if (soft_pwm_fan < (pwm_count & ((1 << FAN_SOFT_PWM_BITS) - 1))) WRITE(FAN_PIN,0);
+  if (soft_pwm_fan < (pwm_count & ((1 << FAN_SOFT_PWM_BITS) - 1))) WRITE_FAN(0);
 #endif
 
   pwm_count += (1 << SOFT_PWM_SCALE);
@@ -1298,9 +1301,9 @@ FORCE_INLINE static void soft_pwm_core()
 #ifdef FAN_SOFT_PWM
   if ((pwm_count & ((1 << FAN_SOFT_PWM_BITS) - 1)) == 0)
     soft_pwm_fan = fanSpeedSoftPwm / (1 << (8 - FAN_SOFT_PWM_BITS));
-    if (soft_pwm_fan > 0) WRITE(FAN_PIN,1); else WRITE(FAN_PIN,0);
+    if (soft_pwm_fan > 0) WRITE_FAN(1); else WRITE_FAN(0);
   }
-  if (soft_pwm_fan < pwm_count) WRITE(FAN_PIN,0);
+  if (soft_pwm_fan < pwm_count) WRITE_FAN(0);
 #endif
 
   pwm_count += (1 << SOFT_PWM_SCALE);

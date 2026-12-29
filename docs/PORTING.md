@@ -146,6 +146,7 @@ and the LCD contents are mirrored into RAM. `test/renode/run.py`
 boots it, sends G-code and checks the serial output and the LCD;
 `test/renode/smoke_test.sh` checks start-up, M115, M503 and moves,
 `test/renode/heat_test.sh` heating and temperature regulation,
+`test/renode/fan2_test.sh` second print fan of the Cheetah,
 `test/renode/lang_test.sh` the language menu and a German message,
 `test/renode/motion_test.sh` fast moves at the MK3.5 limits with input shaping and
 pressure advance (exact end positions, no step underruns) and
